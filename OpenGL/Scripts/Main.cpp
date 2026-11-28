@@ -186,6 +186,14 @@ int main(void)
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
+    io.Fonts->AddFontDefault(); //主字体用默认的
+    ImFontConfig mergeCfg;
+    mergeCfg.MergeMode = true; //合并进上一个字体源
+    mergeCfg.FontNo = 0;
+    mergeCfg.Flags |= ImFontFlags_NoLoadError; //文件找不到时返回 nullptr 而不是直接断言崩掉
+    io.Fonts->AddFontFromFileTTF("../Resources/Fonts/DROID SANS FALLBACK.TTF", 0.0f, &mergeCfg); //参数二传字体大小，0.0f表示沿用主字体的参考尺寸
+
+
     ImGui_ImplGlfw_InitForOpenGL(window, true);
     ImGui::StyleColorsDark();
     ImGui_ImplOpenGL3_Init();

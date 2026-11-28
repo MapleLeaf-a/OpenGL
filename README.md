@@ -121,6 +121,7 @@ OpenGL(Manually)/
 ## 构建
 
 推荐使用 **CMake**，一次性 CMakeLists 可在 Windows / Linux / macOS 上通用；Windows 下也可以用 Visual Studio 直接打开 `.sln` 或在 VS Code 里按 `Ctrl+Shift+B` 跑任务。
+**在终端中执行winget install Kitware.CMake获取CMake**
 
 ### 方式一：CMake（推荐，三平台通用）
 
@@ -268,13 +269,15 @@ graph TD
 - [x] 纹理贴图接入（`Texture` 类已封装，`Main.cpp` 中留有示例）
 - [x] 相机自由飞行控制（WASD + 鼠标）
 - [x] 完成对ImGUI各窗口排布的预设
-- [ ] 修复方向光阴影和光源位置有关的问题（正确应为无关）(修复思路应该是LightComponent的GetLightViewMatrix的pos应该为相机视锥最小包围球的球心)
-- [ ] 修复Hierarchy的？？问题（可能是中文乱码）
 - [ ] 完成各Component在Inspector里的自绘制
 - [ ] ImGuizmo 平移 / 旋转 / 缩放 Gizmo（旋转用轴角增量，绕开欧拉编辑的固有奇点）
 - [ ] SSAO和RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
 - [ ] PBR 材质完善（`PBRMaterial.h` 已有基类）
+
+bugs:
+- [ ] 修复方向光阴影和光源位置有关的问题（正确应为无关）(修复思路应该是LightComponent的GetLightViewMatrix的pos应该为相机视锥最小包围球的球心)
+- [x] 修复Hierarchy的？？问题（可能是中文乱码）
 
 ---
 
