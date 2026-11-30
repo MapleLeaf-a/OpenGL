@@ -39,6 +39,14 @@ public:
     {
         
     }
+
+
+    const char* GetTypeName() const override { return "MeshRenderer"; } 
+
+    void DrawInspectorGUI() override
+    {
+        
+    }
     
 private:
     std::shared_ptr<Mesh> m_Mesh;

@@ -76,6 +76,14 @@ public:
         return GetLightProjMatrix() * GetLightViewMatrix();
     }
 
+    
+    const char* GetTypeName() const override { return "Light"; } 
+
+    void DrawInspectorGUI() override
+    {
+        
+    }
+
 private:
     LightData lightData;
 };

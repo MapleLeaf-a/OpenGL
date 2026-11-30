@@ -2,6 +2,8 @@
 
 #include "Component.h"
 
+#include "imgui/imgui.h"
+
 class CameraComponent : public Component
 {
 public:
@@ -54,6 +56,52 @@ public:
     {
         return GetProjectionMatrix() * GetViewMatrix();
     }
+
+
+    const char* GetTypeName() const override { return "Camera"; } 
+
+    void DrawInspectorGUI() override
+    {
+        //投影方式切换
+        int projMode = m_IsPerspective ? 0 : 1;
+        if (ImGui::Combo("Projection", &projMode, "Perspective\0Orthographic\0")) //combo是下拉栏
+        {
+            if (projMode == 0) { m_IsPerspective = true; m_ProjDirty = true; }
+            else if (projMode == 1) { m_IsPerspective = false; m_ProjDirty = true; }
+        }
+        
+        //参数
+        if (m_IsPerspective)
+        {
+            if (ImGui::DragFloat("FOV", &m_Fov, 0.5f, 1.0f, 179.0f, "%.1f deg"))
+                m_ProjDirty = true;
+
+            // Aspect 现在由"Scene 面板尺寸"决定，这里做成只读，
+            // 否则你在这里改了，下一帧就被覆盖，看起来像"改了没反应"
+            ImGui::BeginDisabled();
+            ImGui::DragFloat("Aspect", &m_AspectRatio, 0.01f, 0.1f, 10.0f, "%.3f");
+            ImGui::EndDisabled();
+        }
+        else
+        {
+            if (ImGui::DragFloat("Left",   &m_Left,   0.1f)) m_ProjDirty = true;
+            if (ImGui::DragFloat("Right",  &m_Right,  0.1f)) m_ProjDirty = true;
+            if (ImGui::DragFloat("Bottom", &m_Bottom, 0.1f)) m_ProjDirty = true;
+            if (ImGui::DragFloat("Top",    &m_Top,    0.1f)) m_ProjDirty = true;
+        }
+
+        //near/far用对方的当前值做上下限，避免出现near >= far的非法矩阵
+        if (ImGui::DragFloat("Near", &m_NearPlane, 0.01f, 0.001f, m_FarPlane,  "%.3f")) m_ProjDirty = true;
+        if (ImGui::DragFloat("Far",  &m_FarPlane,  0.1f,  m_NearPlane, 10000.0f, "%.1f")) m_ProjDirty = true;
+    }
+
+    void SetAspectRatio(float aspect)
+    {
+        if (aspect <= 0.0f) return;
+        m_AspectRatio = aspect;
+        m_ProjDirty = true;
+    }
+    float GetAspectRatio() const { return m_AspectRatio; }
 
 private:
     void UpdateProjectionMatrix()

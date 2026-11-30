@@ -246,7 +246,8 @@ int main(void)
         ImGui::Begin("Scene");
         //在绑定之前resize,否则绑定过程中resize会导致白渲染了
         ImVec2 avail = ImGui::GetContentRegionAvail(); //获取当前窗口/面板中，从当前位置到边缘还剩多少可用空间（宽和高）,返回一个 ImVec2，代表当前光标位置到面板右下角的剩余空间
-        sceneFBO.Resize((int)avail.x, (int)avail.y);        // 跟随面板大小
+        sceneFBO.Resize((int)avail.x, (int)avail.y); //跟随面板大小
+        cameraComp->SetAspectRatio(avail.x/avail.y); //设置相机的AspectRatio
         //绑定场景FBO
         sceneFBO.Bind();
 
