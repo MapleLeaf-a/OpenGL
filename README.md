@@ -269,7 +269,7 @@ graph TD
 - [x] 纹理贴图接入（`Texture` 类已封装，`Main.cpp` 中留有示例）
 - [x] 相机自由飞行控制（WASD + 鼠标）
 - [x] 完成对ImGUI各窗口排布的预设
-- [ ] 完成各Component在Inspector里的自绘制
+- [x] 完成各Component在Inspector里的自绘制
 - [ ] ImGuizmo 平移 / 旋转 / 缩放 Gizmo（旋转用轴角增量，绕开欧拉编辑的固有奇点）
 - [ ] SSAO和RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
