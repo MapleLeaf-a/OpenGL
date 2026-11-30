@@ -3,6 +3,8 @@
 #include "Component.h"
 #include "LightData.h"
 
+#include "imgui/imgui.h"
+
 enum class LightType : uint8_t //指定只占1字节
 {
     Directional,
@@ -81,7 +83,15 @@ public:
 
     void DrawInspectorGUI() override
     {
-        
+        //光源类型
+        static const char* lightTypeNames[] = {"Directional", "Point", "Spot"};
+        ImGui::Combo("Type", &lightData.type, lightTypeNames, IM_ARRAYSIZE(lightTypeNames));
+
+        //颜色
+        ImGui::ColorEdit4("Color", &lightData.color.x);
+
+        //强度
+        ImGui::DragFloat("Intensity", &lightData.intensity, 0.01f, 0.0f, 100.0f, "%.2f");
     }
 
 private:
