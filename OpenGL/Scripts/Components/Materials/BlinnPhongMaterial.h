@@ -2,6 +2,8 @@
 
 #include "Material.h"
 
+#include "imgui/imgui.h"
+
 class BlinnPhongMaterial : public Material
 {
 public:
@@ -32,6 +34,16 @@ public:
         {
             shader.SetUniform1i("u_HasTexture", 0);
         }
+    }
+
+    
+    const char* GetTypeName() const override { return "BlinngPhongMaterial";}
+    void DrawInspectorGUI() override
+    {
+        ImGui::ColorEdit3("Kd (diffuse)",   &m_Kd.x);
+        ImGui::ColorEdit3("Ks (specular)",  &m_Ks.x);
+        ImGui::DragInt("Shininess", &m_KsPow, 1.0f, 1, 256);
+        ImGui::TextDisabled("Texture: %s", m_Texture ? "loaded" : "none");
     }
 
 private:

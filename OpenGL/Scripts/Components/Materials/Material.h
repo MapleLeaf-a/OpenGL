@@ -19,6 +19,10 @@ public:
     }
     std::shared_ptr<Texture> GetDiffuseTexture() const { return m_Texture; }
 
+    
+    virtual const char* GetTypeName() const {return "Material";}
+    virtual void DrawInspectorGUI() = 0;
+
 protected:
     std::shared_ptr<Texture> m_Texture = nullptr;
 };

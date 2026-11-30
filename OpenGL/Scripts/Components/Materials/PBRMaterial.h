@@ -2,6 +2,8 @@
 
 #include "Material.h"
 
+#include "imgui/imgui.h"
+
 class PBRMaterial : public Material
 {
 public:
@@ -19,6 +21,15 @@ public:
         shader.SetUniform4f("u_Albedo", m_Albedo.r, m_Albedo.g, m_Albedo.b, 1.0f);
         shader.SetUniform1f("u_Roughness", m_Roughness);
         shader.SetUniform1f("u_Metallic", m_Metallic);
+    }
+
+
+    const char* GetTypeName() const override { return "BlinngPhongMaterial";}
+    void DrawInspectorGUI() override
+    {
+        ImGui::ColorEdit3("Albedo", &m_Albedo.x);
+        ImGui::SliderFloat("Roughness", &m_Roughness, 0.0f, 1.0f);
+        ImGui::SliderFloat("Metallic",  &m_Metallic,  0.0f, 1.0f);
     }
 
 private:
