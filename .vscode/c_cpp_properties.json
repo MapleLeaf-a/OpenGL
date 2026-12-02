@@ -18,7 +18,8 @@
                 "${workspaceFolder}/OpenGL/Scripts/vendor",
                 "${workspaceFolder}/Dependencies/GLFW/include",
                 "${workspaceFolder}/Dependencies/GLEW/include",
-                "${workspaceFolder}/Dependencies/assimp/include"
+                "${workspaceFolder}/Dependencies/assimp/include",
+                "${workspaceFolder}/OpenGL/Scripts/PostProcessing"
             ],
             "defines": [
                 "_DEBUG",

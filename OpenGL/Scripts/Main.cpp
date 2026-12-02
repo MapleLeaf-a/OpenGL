@@ -27,6 +27,7 @@
 #include "Scene.h"
 #include "LightUBO.h"
 #include "FrameBuffer.h"
+#include "SSAO.h"
 
 #include "Input.h"
 
@@ -142,14 +143,12 @@ int main(void)
     //着色器相关
     std::string vertFilePath = "Shaders/BlinnPhongShaders/vert.shader";
     std::string fragFilePath = "Shaders/BlinnPhongShaders/frag.shader";
-
     Shader shader(vertFilePath, fragFilePath);
 
     
-    vertFilePath = "Shaders/GizmoShaders/vert.shader";
-    fragFilePath = "Shaders/GizmoShaders/frag.shader";
-
-    Shader gizmoShader(vertFilePath, fragFilePath);
+    std::string gizmoVertFilePath = "Shaders/GizmoShaders/vert.shader";
+    std::string gizmoFragFilePath = "Shaders/GizmoShaders/frag.shader";
+    Shader gizmoShader(gizmoVertFilePath, gizmoFragFilePath);
 
     Texture pointLightIcon("../Resources/Textures/Gizmos/PointLight.png");
     Texture dirLightIcon("../Resources/Textures/Gizmos/DirLight.png");
@@ -173,10 +172,17 @@ int main(void)
 
     ShadowMap shadowMap;
 
-    vertFilePath = "Shaders/ShadowShaders/shadow_vert.shader";
-    fragFilePath = "Shaders/ShadowShaders/shadow_frag.shader";
+    std::string shadowVertFilePath = "Shaders/ShadowShaders/shadow_vert.shader";
+    std::string shadowFragFilePath = "Shaders/ShadowShaders/shadow_frag.shader";
+    Shader shadowShader(shadowVertFilePath, shadowFragFilePath);
 
-    Shader shadowShader(vertFilePath, fragFilePath);
+
+    SSAO ssao;
+
+    std::string ssaoVertFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_vert.shader";
+    std::string ssaoFragFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_frag.shader";
+    Shader ssaoShader(ssaoVertFilePath, ssaoFragFilePath);
+
 
     Renderer renderer;
 
@@ -331,9 +337,11 @@ int main(void)
         
         //解绑场景FBO
         sceneFBO.Unbind();
+
+        //此时sceneFBO的深度纹理已经写完,可以直接进行采样
+        renderer.RenderSSAOPass(sceneFBO.GetDepthTexture(), ssao, ssaoShader);
         
-        
-        ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+        ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
                     avail, //指定这张图片要画多大
                     ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
         ImGui::End(); //imgui scene结束

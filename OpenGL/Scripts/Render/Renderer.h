@@ -8,6 +8,7 @@
 #include "Shader.h"
 #include "Texture.h" //显式包含:让 Texture 在 Renderer.h 中即为完整类型,避免 IntelliSense 误判为不完整类型
 #include "ShadowMap.h"
+#include "SSAO.h"
 
 // 前向声明:这些类型在 Renderer 中仅用作引用/指针参数或智能指针成员,无需完整定义
 // (完整定义由 .cpp 里 include 对应头文件提供,避免头文件循环依赖)
@@ -56,6 +57,10 @@ public:
 
 	//渲染深度Pass
 	void RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap& shadowMap, Shader& shadowShader);
+
+	//渲染后处理SSAO Pass
+	void RenderSSAOPass(GLuint depthTexture, SSAO& ssao, Shader& ssaoShader);
+
 private:
 
 	//用于承载gizmo图标的四边形Mesh

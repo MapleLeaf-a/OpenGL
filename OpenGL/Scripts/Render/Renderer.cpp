@@ -177,3 +177,8 @@ void Renderer::RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap
     //深度渲染完成，解绑
     shadowMap.UnbindForWriting();
 }
+
+void Renderer::RenderSSAOPass(GLuint depthTexture, SSAO& ssao, Shader& ssaoShader)
+{
+
+}

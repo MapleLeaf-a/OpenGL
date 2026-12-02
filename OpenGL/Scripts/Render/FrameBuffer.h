@@ -57,8 +57,8 @@ public:
         Generate();          
     }
 
-    GLint GetColorTexture() { return m_ColorTexture; }
-    GLint GetDepthTexture() { return m_DepthTexture; }
+    GLint GetColorTexture() const { return m_ColorTexture; }
+    GLint GetDepthTexture() const { return m_DepthTexture; }
 
 private:
     FrameBufferParams m_Params;
