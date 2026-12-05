@@ -88,7 +88,8 @@ int main(void)
     }
     glGetError(); // GLEW 开启 experimental 后，首次调用常常会残留一个 GL_INVALID_ENUM，这里吞掉
 
-    std::cout << glGetString(GL_VERSION) << std::endl;
+    std::cout << "GL_VERSION : " << glGetString(GL_VERSION) << std::endl
+              << "GLSL_VERSION : " << glGetString(GL_SHADING_LANGUAGE_VERSION) << std::endl;
 
 {
     Input::Init(window); //初始化输入系统
@@ -180,7 +181,7 @@ int main(void)
 
     SSAO ssao;
 
-    std::string ssaoCompFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_vert.shader";
+    std::string ssaoCompFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_comp.shader";
     ComputeShader ssaoShader(ssaoCompFilePath);
 
 
@@ -339,9 +340,9 @@ int main(void)
         sceneFBO.Unbind();
 
         //此时sceneFBO的深度纹理已经写完,可以直接进行采样
-        renderer.RenderSSAOPass(sceneFBO.GetDepthTexture(), ssao, ssaoShader);
+        renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
         
-        ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+        ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
                     avail, //指定这张图片要画多大
                     ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
         ImGui::End(); //imgui scene结束

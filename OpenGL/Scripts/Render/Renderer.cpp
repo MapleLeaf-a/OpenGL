@@ -178,7 +178,30 @@ void Renderer::RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap
     shadowMap.UnbindForWriting();
 }
 
-void Renderer::RenderSSAOPass(GLuint depthTexture, SSAO& ssao, Shader& ssaoShader)
+void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader& ssaoShader, CameraComponent& camera)
 {
+    const int width = sceneFBO.GetWidth();
+    const int height = sceneFBO.GetHeight();
+    ssao.Resize(width, height); //设置ssao的FBO大小，让AO纹理尺寸和场景一致
 
+    //将AO纹理绑定到 图像 的0号槽位
+    glBindImageTexture(0, ssao.GetAOTexture(),
+                       0, GL_FALSE, 0, 
+                       GL_WRITE_ONLY, GL_RGBA8);
+    
+    //绑定sceneFBO的深度纹理到 采样器 的0号槽位(不会和图像读写冲突的，因为他们分属不同的寄存器)
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetDepthTexture());
+
+    ssaoShader.Bind();
+    ssaoShader.SetUniform1i("u_Depth", 0);
+
+    constexpr unsigned int workGroupSize_x = 16;
+    constexpr unsigned int workGroupSize_y = 16;
+    ssaoShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
+                        (height + workGroupSize_y - 1) / workGroupSize_y, 1);
+
+    //加屏障
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
+                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 }

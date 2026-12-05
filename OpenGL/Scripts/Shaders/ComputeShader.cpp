@@ -33,6 +33,7 @@ ComputeShader::ComputeShader(const std::string& compFilePath)
 ComputeShader::~ComputeShader()
 { }
 
+//派发工作组，分别在XYZ上派发，二维Z=1
 void ComputeShader::Dispatch(unsigned int groupsX, unsigned int groupsY, unsigned int groupsZ) const
 {
     GLCall(glDispatchCompute(groupsX, groupsY, groupsZ));

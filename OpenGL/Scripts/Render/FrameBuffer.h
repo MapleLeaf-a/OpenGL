@@ -60,6 +60,9 @@ public:
     GLint GetColorTexture() const { return m_ColorTexture; }
     GLint GetDepthTexture() const { return m_DepthTexture; }
 
+    int GetWidth() const { return m_Params.Width; }
+    int GetHeight() const { return m_Params.Height; }
+
 private:
     FrameBufferParams m_Params;
 

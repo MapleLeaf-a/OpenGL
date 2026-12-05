@@ -6,6 +6,7 @@
 #include "VertexArray.h"
 #include "IndexBuffer.h"
 #include "Shader.h"
+#include "ComputeShader.h"
 #include "Texture.h" //显式包含:让 Texture 在 Renderer.h 中即为完整类型,避免 IntelliSense 误判为不完整类型
 #include "ShadowMap.h"
 #include "SSAO.h"
@@ -59,7 +60,7 @@ public:
 	void RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap& shadowMap, Shader& shadowShader);
 
 	//渲染后处理SSAO Pass
-	void RenderSSAOPass(GLuint depthTexture, SSAO& ssao, Shader& ssaoShader);
+	void RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader& ssaoShader, CameraComponent& camera);
 
 private:
 
