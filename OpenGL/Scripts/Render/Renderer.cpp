@@ -196,6 +196,8 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     ssaoShader.Bind();
     ssaoShader.SetUniform1i("u_Depth", 0);
 
+    ssaoShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
+
     constexpr unsigned int workGroupSize_x = 16;
     constexpr unsigned int workGroupSize_y = 16;
     ssaoShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
