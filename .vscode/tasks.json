@@ -39,6 +39,25 @@
                     "executable": "cmd.exe"
                 }
             }
+        },
+        {
+            "label": "CMake: 构建 Debug",
+            "type": "shell",
+            "command": "cmd.exe",
+            "args": [
+                "/c",
+                "for /f \"tokens=*\" %i in ('\"%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do @call \"%i\\VC\\Auxiliary\\Build\\vcvarsall.bat\" x64 >nul 2>&1 & cmake --build \"${workspaceFolder}\\build\\cmake-build\" --config Debug --parallel"
+            ],
+            "dependsOn": "CMake: 配置",
+            "problemMatcher": ["$msCompile"],
+            "group": "build",
+            "detail": "构建到 build/cmake-build/Debug/OpenGL.exe（带 PDB 调试符号，供 F5 调试）",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "cmd.exe"
+                }
+            }
         }
     ]
 }

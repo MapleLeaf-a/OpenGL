@@ -30,6 +30,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/$<CONFIG>)
 
 if(MSVC)
     add_compile_options(/utf-8 /MP /W3 /EHsc)
+    # Dependencies 下的 GLFW / GLEW / assimp 均为 Release(/MD)编译的静态库。
+    # 若 Debug 配置默认使用 /MDd,会与这些库产生 CRT 不匹配(LNK2038 / 运行时堆错误),
+    # 因此统一所有配置的运行时库为 MultiThreadedDLL(/MD),这样 Debug 配置也能正常链接并带调试符号。
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 endif()
 
 # ---------- 源文件自动收集 ----------
