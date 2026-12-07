@@ -24,6 +24,30 @@ vec3 Reconstruct(int px, int py, ivec2 size)
     return v;
 }
 
+//PCG风格整数哈希，会改变传入数，给一个稳定的伪随机流，返回uint范围
+uint PcgHash(inout uint state)
+{
+    state = state * 747796405u + 2891336453u; //大素数乘法打散原始数，加上大数
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+//映射到[0.0, 1.0)
+float Rand(inout uint seed) 
+{
+    return float(PcgHash(seed)) * (1.0 / 4294967296.0);
+}
+
+//均匀半球采样，传入随机数种子
+vec3 UniformHemiRandomSample(inout uint seed)
+{
+    float u1 = Rand(seed);
+    float u2 = Rand(seed);
+    float phi = 2.0 * 3.14159265 * u1;
+    float z = u2;
+    float rho = sqrt(1.0 - z * z);
+    return vec3(rho * cos(phi), rho * sin(phi), z);
+}
+
 void main()
 {
     //当前像素坐标
@@ -34,7 +58,7 @@ void main()
     //边界检查：dispatch的线程数一般多于像素数量，多的必须挡掉
     if (pixel.x >= size.x || pixel.y >= size.y) return;
     
-
+    //重建法线
     vec3 P  = Reconstruct(pixel.x, pixel.y, size);
     vec3 PL = Reconstruct(pixel.x - 1, pixel.y, size);
     vec3 PR = Reconstruct(pixel.x + 1, pixel.y, size);
@@ -46,8 +70,11 @@ void main()
 
     vec3 N = cross(dx, dy);
     N = normalize(N);
-    // if (N.z < 0.0) N = -N;
-    imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
+    // imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
+
+
+    uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
+    
 
     // //采样深度纹理得到当前像素深度
     // float depth = texelFetch(u_Depth, pixel, 0).r;
