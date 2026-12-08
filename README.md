@@ -1,8 +1,10 @@
 # OpenGL 手动搭建渲染引擎
 
-一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载，以及基于 ImGui **Docking** 的编辑器界面（Hierarchy / Inspector / Scene 视图 / Stats）。
+一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载、Shadow Mapping（3×3 PCF），以及基于 ImGui **Docking** 的编辑器界面（Hierarchy / Inspector / Scene 视图 / Stats / SSAO）。后处理 Pass 使用 **Compute Shader**（需 OpenGL 4.3+）实现。
 
-![运行示例](./ReadmeImages/Result.png)
+![运行示例](./ReadmeImages/Result.png "运行示例")
+![运行示例](./ReadmeImages/SSAO.png "SSAO效果示例")
+(SSAO详见docs/关于SSAO/关于SSAO.md)
 
 ---
 
@@ -23,17 +25,25 @@
   - 方向光（Directional Light）、点光源（Point Light）
   - 通过 **UBO（Uniform Buffer Object）** 批量上传最多 `MAXLIGHTS = 16` 个光源，单次 `glBufferSubData` 高效更新
 - 5. **编辑器界面（ImGui Docking）+ Scene 视图**
-  - 使用 ImGui **docking 分支**，`DockSpace` 固定停靠布局：左 Hierarchy / 中 Scene / 右 Inspector / 下 Stats
+  - 使用 ImGui **docking 分支**，`DockSpace` 固定停靠布局（见 `EditorPanel/DefaultDockLayout.h`，用 `DockBuilder` 代码化预设）：左 Hierarchy / 中 Scene / 右上 Inspector / 右下 Stats
   - **Hierarchy**：按 Transform 父子层级递归展示场景物体，点击选中、右键 Delete（走延迟销毁队列，不会在遍历中 erase）
   - **Inspector**：物体改名、Transform（位置 / 欧拉角 / 缩放）编辑；各 Component 通过虚函数 `DrawInspectorGUI()` 自绘制参数
   - **Scene 视图**：场景先渲染到离屏 `FrameBuffer`，再用 `ImGui::Image` 显示到面板；面板缩放时同步 `glViewport`、FBO `Resize` 与相机宽高比
   - **Stats**：FPS / 每帧耗时 / MeshRenderer 数量
+  - **SSAO及调试面板**：实时调节采样半径 / 深度偏移，并切换调试视图（Normal / AO / 原场景 / 原场景 + AO）
+  - stats菜单控制面板显隐，关闭后可从菜单重新打开
 - 6. **调试友好**
   - `GLCall` / `GLClearError` / `GLPrintError` + `ASSERT` 宏，OpenGL 错误自动定位到文件与行号并触发断点
 - 7. **纯手写资源管线**：`VertexBuffer` / `IndexBuffer` / `VertexArray` / `Shader` / `Texture` 封装
 - 8. **模型加载（assimp）**：加载 FBX 等外部模型，支持多子网格拆分与贴图自动加载（拼接模型相对路径解决 assimp 相对路径问题）
 - 9. **光源图标 Billboard（公告牌）**：光源标记图标四边形始终面向相机，区分方向光 / 点光源，视觉上直观定位光源
 - 10. **阴影（Shadow Mapping）**：方向光深度 Pass 生成阴影贴图（复用通用 `FrameBuffer`，深度专用），主 Pass 将片元世界坐标变换到光源空间（`u_LightVP`）采样，并做 3×3 **PCF** 软化边缘
+- 11. **Compute Shader 与 SSAO（屏幕空间环境光遮蔽）**
+  - 着色器统一抽象为 `ShaderBase`（编译 / 链接 / Uniform），派生 `Shader`（VS+FS）与 `ComputeShader`（CS + `Dispatch`），消除重复代码
+  - SSAO 走 **Compute Shader**：`glBindImageTexture` 写 AO 纹理、`glDispatchCompute` 按 16×16 工作组派发、`glMemoryBarrier` 保证时序正确
+  - 仅用**深度重建**：`u_InvProj` 反投影得到视空间位置 → 相邻像素差分得到法线 → 以 `dx` 为切线构造 TBN → 半球采样
+  - 采样方向由 **PCG 哈希**逐像素生成，配 `rangeCheck` 距离衰减与 `bias` 抑制自遮挡
+  - 合成阶段可直接在同一次 dispatch 内完成（`sceneColor * ao`），并用 `u_DebugMode` 切换 Normal / AO / 原场景 / 合成结果四种视图
 
 ---
 
@@ -49,7 +59,7 @@
 | [stb_image](https://github.com/nothings/stb) | 纹理加载 | `Scripts/vendor/stb_image` |
 
 - **语言 / 标准**：C++20
-- **图形 API**：OpenGL 4.2 Core（顶点着色器 `#version 330`，片元着色器 `#version 420`）
+- **图形 API**：OpenGL 4.2 Core（顶点着色器 `#version 330`，片元着色器 `#version 420`）；Compute Shader 需 **OpenGL 4.3+**（`#version 430`）
 - **构建系统**：CMake（三平台通用）或 Visual Studio `.sln`
 - **编译器**：MSVC（Windows）/ GCC / Clang（Linux / macOS）
 
@@ -62,21 +72,34 @@ OpenGL(Manually)/
 ├── CMakeLists.txt                 # CMake 构建脚本（三平台通用）
 ├── OpenGL.sln                     # VS 解决方案（Windows 直接打开用）
 ├── Dependencies/                  # 第三方库（GLFW / GLEW / assimp 的头文件与 Windows 预编译 .lib）
-├── docs/                          # 设计笔记（如欧拉角反解 / EulerHint 推导）
+├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO 等）
 ├── OpenGL/
 │   ├── OpenGL.sln / OpenGL.vcxproj # VS 工程文件
 │   ├── build/                      # VS 构建输出
 │   ├── Resources/
-│   │   ├── Models/                 # 模型资源（Firefly / Kazuha 等）
-│   │   └── Textures/               # 纹理资源
+│   │   ├── Models/                 # 模型资源（Firefly / Kazuha / Sponza 等）
+│   │   ├── Textures/               # 纹理资源
+│   │   └── Fonts/                  # 编辑器字体（Droid Sans Fallback，提供 CJK 字形）
 │   └── Scripts/
 │       ├── Main.cpp                # 程序入口：窗口、场景搭建、主循环
-│       ├── Renderer.h / Renderer.cpp       # 渲染器封装 + GLCall 调试宏
-│       ├── Render/FrameBuffer.h    # 通用离屏帧缓冲（颜色/深度附件、Bind/Unbind、Resize）
-│       ├── EditorPanel/EditorPanel.h # Hierarchy / Inspector / Stats 面板
-│       ├── Shader.h / Shader.cpp           # 着色器编译 / 链接 / Uniform 设置
-│       ├── Texture.h / Texture.cpp         # 纹理封装
-│       ├── VertexBuffer / IndexBuffer / VertexArray / VertexBufferLayout   # 缓冲区与 VAO
+│       ├── Render/                 # 渲染层
+│       │   ├── Renderer.h / Renderer.cpp   # 各渲染 Pass 的编排 + GLCall 调试宏
+│       │   ├── FrameBuffer.h       # 通用离屏帧缓冲（颜色/深度附件、Bind/Unbind、Resize）
+│       │   ├── Texture.h / Texture.cpp     # 纹理封装
+│       │   └── VertexBuffer / IndexBuffer / VertexArray / VertexBufferLayout  # 缓冲区与 VAO
+│       ├── Shaders/                # 着色器
+│       │   ├── ShaderBase.h / .cpp  # 编译 / 链接 / Uniform 设置的公共基类
+│       │   ├── Shader.h / .cpp      # 图形程序（VS + FS）
+│       │   ├── ComputeShader.h / .cpp # 计算程序（CS + Dispatch）
+│       │   ├── BlinnPhongShaders/  # 主渲染着色器（Blinn-Phong + 多光源 UBO + 阴影采样）
+│       │   ├── GizmoShaders/       # 光源图标（Billboard）着色器
+│       │   ├── ShadowShaders/      # 阴影深度 Pass 着色器
+│       │   └── PostProcessing/SSAOShaders/  # SSAO 计算着色器（#version 430 core）
+│       ├── PostProcessing/
+│       │   └── SSAO.h              # SSAO 资源（AO 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       ├── EditorPanel/
+│       │   ├── EditorPanel.h       # Hierarchy / Inspector / Stats / SSAO 面板
+│       │   └── DefaultDockLayout.h # DockSpace 默认布局预设（DockBuilder）
 │       ├── Components/             # 组件系统
 │       │   ├── Component.h / Component.cpp # 组件基类（生命周期钩子）
 │       │   ├── Transform.h         # 变换（位置 / 欧拉角 / 缩放）
@@ -98,10 +121,6 @@ OpenGL(Manually)/
 │       │   └── Scene.h             # 场景（物体管理 + 快捷创建）
 │       ├── Shadow/
 │       │   └── ShadowMap.h         # 阴影贴图（FBO + 深度纹理，保存/恢复视口）
-│       ├── Shaders/
-│       │   ├── BlinnPhongShaders/  # 主渲染着色器（Blinn-Phong + 多光源 UBO + 阴影采样）
-│       │   ├── GizmoShaders/       # 光源图标（Billboard）着色器
-│       │   └── ShadowShaders/      # 阴影深度 Pass 着色器
 │       └── vendor/                 # 第三方源码（glm / imgui / stb_image）
 └── build/                          # CMake 构建输出目录（本地生成，不入版本控制）
 ```
@@ -183,9 +202,9 @@ make -j$(nproc)
 
 启动后程序会：
 
-1. 创建 1920×1080 窗口并初始化 OpenGL 4.x 上下文；
-2. 搭建场景：主相机 + 平面（Blinn-Phong）+ 通过 assimp 加载的 `KAZUHA.fbx` / `firefly.fbx` 模型 + 球和立方体 + 方向光 / 点光源；
-3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats 面板。
+1. 创建 2560×1600 窗口并初始化 OpenGL 4.x 上下文；
+2. 搭建场景：主相机 + 平面（Blinn-Phong）+ 通过 assimp 加载的 `KAZUHA.fbx` / `firefly.fbx` / `StarRail.obj` 模型 + 球和立方体 + 方向光 / 点光源；
+3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着用 Compute Shader 计算 SSAO 并合成到场景颜色，最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / SSAO 面板。
 
 **编辑器面板**
 
@@ -195,15 +214,20 @@ make -j$(nproc)
 | Inspector | 选中物体的 Name、Transform，以及各 Component 的可编辑参数 |
 | Scene | 场景实时渲染结果（FBO 纹理），随面板大小自适应 |
 | Stats | FPS、每帧耗时、MeshRenderer 数量 |
+| SSAODebugPanel | 采样半径 / 深度偏移调节，以及 Normal / AO / 原场景 / 原场景+AO 视图切换（面板右上角可关闭，从 `Stats` 菜单重新打开） |
 
 **相机操作**：按住鼠标右键进入自由视角（WASD 移动 + 鼠标转向），松开恢复。
 
+**界面字体**：ImGui 默认字体（ProggyClean）不含 CJK 字形，因此在 `Main.cpp` 中用 `MergeMode` 合并了 `../Resources/Fonts/DROID SANS FALLBACK.TTF`，否则 Hierarchy 里的中文名会退化成 `???`（缺字形时 ImGui 会回退到 `'?'`）。
+
 **默认场景参数**（可在 `Main.cpp` 中修改 / 取消注释）
 
-- 相机：位置 `(0, 5, -12)`，旋转 `(-20°, 180°, 0°)`（朝 +Z 看向场景）
-- 平面：`CreatePlane<BlinnPhongMaterial>("Plane", 20.0f, ...)`
-- 模型：`Kazuha`（`-90°, 180°, 0°` 资产轴向修正）、`Firefly`（缩放 0.1）、`Sponza`（缩放 0.1）
-- 方向光：`CreateDirectionalLight(...)`，位置 `(0, 5, 7)`，旋转 `(-30°, 0°, 0°)`
+- 相机：位置 `(0, 5, -7)`，旋转 `(-20°, 180°, 0°)`（朝 +Z 看向场景）
+- 平面：`CreatePlane<BlinnPhongMaterial>("Plane", 20.0f, ...)`，位于原点
+- 立方体：`CreateCube<BlinnPhongMaterial>("Cube", ...)`，位置 `(1, 2, 5)`，并每帧 `LookAt` 相机
+- 球体：`CreateSphere<BlinnPhongMaterial>("Sphere", 48, ...)`，位置 `(-4, 2, 0)`
+- 模型：`KazuhaRoot` `(0, 1, 3)` → `Kazuha`（`-90°, 180°, 0°` 资产轴向修正，每帧 `LookAt` 相机）；`FireflyRoot` `(2, 2, 0)` → `firefly`（`-90°, 180°, 0°`，缩放 0.1）；`StarRail`（缩放 0.1）; 
+- 方向光：`CreateDirectionalLight(...)`，位置 `(-1, 5, -2)`，旋转 `(-120°, 0°, 0°)`
 - 点光源：`CreatePointLight(...)`，位置 `(0, 5, 0)`
 
 ---
@@ -229,7 +253,18 @@ graph TD
     Shader --> Frag
     Editor[EditorPanel 面板] --> Scene
     Editor --> Renderer
-    Renderer --> FBO[FrameBuffer 离屏渲染 → ImGui::Image]
+    Renderer --> FBO[FrameBuffer 离屏渲染]
+    Renderer --> SSAO[SSAO · Compute Shader]
+    SSAO --> FBO
+    FBO --> Image[ImGui::Image 显示到 Scene 面板]
+
+    subgraph 着色器程序
+        ShaderBase[ShaderBase 编译/链接/Uniform]
+        ShaderBase --> GfxShader[Shader: VS+FS]
+        ShaderBase --> CompShader[ComputeShader: CS + Dispatch]
+    end
+    Renderer -.-> GfxShader
+    Renderer -.-> CompShader
 ```
 
 ### 核心要点
@@ -242,7 +277,15 @@ graph TD
 - **FrameBuffer**：通用离屏帧缓冲（颜色 + 深度附件）。`Bind/Unbind` 会保存并恢复**此前绑定的 FBO 与视口**，因此阴影 Pass 嵌套在 Scene FBO 内也不会把渲染目标弄丢；`Resize` 按面板尺寸重建附件。Scene 面板与阴影贴图共用这套实现。
 - **EditorPanel**：Header-only 的编辑器面板集合。Hierarchy 依据 `Transform::GetChildren()` 递归，只有根节点作为入口（避免重复绘制）；Inspector 用 `PushID(组件指针)` 保证同类型多组件不串 ID；选中指针失效时通过 `Scene::Contains()` 校验，避免悬空引用。
 - **Billboard（公告牌）**：光源图标使用一个共用四边形 Mesh，通过 `lookDir`（相机 `-forward`）、`right`、`up` 叉乘构造始终朝向相机的旋转矩阵，实现贴图永远面对相机
-- **硬阴影（Shadow Mapping）**：第一趟用 `shadowShader` 从光源视角把场景深度渲染到 `ShadowMap`（FBO + 深度纹理），主渲染时把片元世界坐标变换到光源空间（`u_LightVP`）采样阴影贴图，`currentDepth > closestDepth` 即判定为阴影
+- **阴影（Shadow Mapping + PCF）**：第一趟用 `shadowShader` 从光源视角把场景深度渲染到 `ShadowMap`（FBO + 深度纹理），主渲染时把片元世界坐标变换到光源空间（`u_LightVP`）采样阴影贴图并做 3×3 PCF；`currentDepth - bias > closestDepth` 即判定为阴影
+- **着色器分层（ShaderBase / Shader / ComputeShader）**：`ShaderBase` 只负责编译、链接、`Bind` 与 `SetUniform*`；`Shader` 额外提供 VS+FS 两阶段链接，`ComputeShader` 额外提供 `Dispatch`。这样图形程序与计算程序共享一套 uniform 代码，又不会相互误用（compute program 不能 draw，图形 program 不能 dispatch）
+- **SSAO（Compute Shader，仅用深度）**：
+  - **重建位置**：像素 → uv → NDC → 乘 `u_InvProj` 后**除以 w** 得到视空间坐标（齐次坐标的尺度不变性：`v = v'/v'_w`），对透视 / 正交相机通用
+  - **重建法线**：取上下左右四个邻居的视空间位置做差分，`N = normalize(cross(dx, dy))`；取邻居时优先选择深度差更小的一侧，避免把背景点拉进切向量
+  - **构造 TBN**：`dx` 已由 `N = cross(dx,dy)` 保证位于切平面内，直接 `T = normalize(dx)`、`B = cross(N, T)`；因 AO 半球绕 N 旋转对称，`T` 的选取是任意的
+  - **半球采样**：单位半球上**让 z 均匀分布**（阿基米德球带面积定理），`r = √(1-z²)`、方位角由 PCG 哈希逐像素随机；再经 TBN 变换到视空间
+  - **遮挡判定**：采样点投回屏幕取该像素真实视空间深度，`rangeCheck` 按深度差衰减（避免采到另一个物体），`bias` 抑制自遮挡
+  - **资源与职责分离**：`SSAO` 类只持有 AO 纹理与可调参数，所有 GL 调用（image 绑定 / dispatch / barrier）都在 `Renderer::RenderSSAOPass` 里
 - **模型加载**：`Model` 递归处理 assimp 节点树，每个子网格生成一个 `GameObject` + `MeshRenderer`；贴图路径拼接模型目录解决相对路径 / 中文路径导致的加载失败
 
 ### 着色器
@@ -252,6 +295,7 @@ graph TD
 - **GizmoShaders**：光源图标（Billboard）着色器，绘制始终面向相机的光源标记四边形。
 - **ShadowShaders / shadow_vert.shader**：阴影深度 Pass 顶点着色器，`gl_Position = u_LightProj * u_LightView * u_Model * vec4(position, 1.0)`，把顶点变换到光源裁剪空间。
 - **ShadowShaders / shadow_frag.shader**：阴影深度 Pass 片元着色器（深度已由硬件自动写入，无需额外输出）。
+- **PostProcessing/SSAOShaders / ssao_comp.shader**（`#version 430 core`）：SSAO 计算着色器。`layout(local_size_x=16, local_size_y=16)` 按像素派发，`layout(rgba8, binding=0) writeonly uniform image2D u_AOImage` 作为输出图像；内部完成反投影、法线重建、TBN 构造、半球采样、`rangeCheck` 与 `bias`，并由 `u_DebugMode` 切换输出（法线 / AO / 原场景 / 原场景+AO）。
 
 ---
 
@@ -271,12 +315,15 @@ graph TD
 - [x] 完成对ImGUI各窗口排布的预设
 - [x] 完成各Component在Inspector里的自绘制
 - [ ] ImGuizmo 平移 / 旋转 / 缩放 Gizmo（旋转用轴角增量，绕开欧拉编辑的固有奇点）
-- [ ] SSAO和RSM
+- [x] SSAO
+  - [ ] SSAO 的 Blur Pass（消除采样噪点）
+- [ ] RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
 - [ ] PBR 材质完善（`PBRMaterial.h` 已有基类）
 
 bugs:
 - [ ] 修复方向光阴影和光源位置有关的问题（正确应为无关）(修复思路应该是LightComponent的GetLightViewMatrix的pos应该为相机视锥最小包围球的球心)
+- [ ] 叶片等贴图uv超出时不应该用延展最后一个边界像素
 - [x] 修复Hierarchy的？？问题（可能是中文乱码）
 
 ---

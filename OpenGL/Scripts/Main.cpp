@@ -136,9 +136,13 @@ int main(void)
     firefly->SetParent(fireflyRoot);
     fireflyRoot->GetTransform().SetPosition(glm::vec3(2.0f, 2.0f, 0.0f));   
 
-    GameObject* Sponza = scene.LoadModel("../Resources/Models/Sponza/Sponza.obj", "Sponza");
-    Sponza->GetTransform().SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
-    Sponza->GetTransform().SetScale(glm::vec3(0.1f, 0.1f, 0.1f));
+    // GameObject* Sponza = scene.LoadModel("../Resources/Models/Sponza/Sponza.obj", "Sponza");
+    // Sponza->GetTransform().SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+    // Sponza->GetTransform().SetScale(glm::vec3(0.1f, 0.1f, 0.1f));
+
+    GameObject* StarRail = scene.LoadModel("../Resources/Models/StarRail/StarRail.pmx", "StarRail");
+    StarRail->GetTransform().SetPosition(glm::vec3(0.0f, 0.0f, 0.0f));
+    StarRail->GetTransform().SetScale(glm::vec3(0.1f, 0.1f, 0.1f));
 
     FrameBuffer sceneFBO({.Width = WINDOW_WIDTH, .Height = WINDOW_WIDTH, .HasColor = true});
 
@@ -346,9 +350,16 @@ int main(void)
             renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
         }
 
-        ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+        if (ssao.DebugMode == SSAODebugModeEnum::Scene_with_SSAO_off) 
+        {
+            ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));
+        }
+        else
+        {
+            ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
                     avail, //指定这张图片要画多大
                     ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
+        }
         ImGui::End(); //imgui scene结束
 
         ImGui::Render();

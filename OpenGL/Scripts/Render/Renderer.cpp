@@ -192,9 +192,12 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     //绑定sceneFBO的深度纹理到 采样器 的0号槽位(不会和图像读写冲突的，因为他们分属不同的寄存器)
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, sceneFBO.GetDepthTexture());
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
 
     ssaoShader.Bind();
     ssaoShader.SetUniform1i("u_Depth", 0);
+    ssaoShader.SetUniform1i("u_Color", 1);
 
     ssaoShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
     
@@ -202,6 +205,7 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     ssaoShader.SetUniform1f("u_Radius", ssao.Radius);
     ssaoShader.SetUniform1f("u_Bias", ssao.Bias);
     ssaoShader.SetUniform1i("u_DebugMode", (int)ssao.DebugMode);
+    ssaoShader.SetUniform1i("u_SampleCount", ssao.SampleCount);
 
     constexpr unsigned int workGroupSize_x = 16;
     constexpr unsigned int workGroupSize_y = 16;

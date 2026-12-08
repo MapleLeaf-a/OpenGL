@@ -170,6 +170,8 @@ namespace EditorPanel
 
             ImGui::SliderFloat("Bias", &ssao.Bias, 0.0f, 0.2f, "%.4f");
 
+            ImGui::SliderInt("SampleCount", &ssao.SampleCount, 16, 1024);
+
             ImGui::Separator();
 
             static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on"};

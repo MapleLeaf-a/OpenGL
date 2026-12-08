@@ -9,6 +9,8 @@ layout(rgba8, binding = 0) writeonly uniform image2D u_AOImage;
 //采样器纹理:sceneFBO的深度纹理
 uniform sampler2D u_Depth;
 
+uniform sampler2D u_Color; //sceneFBO的颜色纹理
+
 //投影矩阵的逆
 uniform mat4 u_InvProj;
 
@@ -25,7 +27,7 @@ uniform float u_Bias;
 uniform int u_DebugMode;
 
 //采样数量
-const int SAMPLE_COUNT = 16;
+uniform int u_SampleCount;
 
 //将屏幕空间的像素逆变换回视空间
 vec3 Reconstruct(int px, int py, ivec2 size)
@@ -103,7 +105,7 @@ void main()
     uint seed = uint(pixel.x) << 16 | uint(pixel.y);
 
     float occlusion = 0.0;
-    for (int i = 0; i < SAMPLE_COUNT; i++)
+    for (int i = 0; i < u_SampleCount; i++)
     {
         //半球随机均匀采样
         vec3 localDir = UniformHemiRandomSample(seed);
@@ -130,8 +132,17 @@ void main()
         occlusion += (sampleZ < sceneZ - u_Bias ? 1.0 : 0.0) * rangeCheck; //相机是看向-z方向的，越近应该z越大
     }
 
-    float ao = 1.0 - occlusion / SAMPLE_COUNT; //非遮挡点的比例
+    float ao = 1.0 - occlusion / u_SampleCount; //非遮挡点的比例
 
     //写入输出图像
-    imageStore(u_AOImage, pixel, vec4(ao, ao, ao, 1.0));
+    if (u_DebugMode == 1){ //输出ao图
+        imageStore(u_AOImage, pixel, vec4(ao, ao, ao, 1.0));
+    }
+
+    if (u_DebugMode == 3) //输出ao叠加颜色图
+    {
+        vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+        vec3 sceneColor = texture(u_Color, uv).rgb;
+        imageStore(u_AOImage, pixel, vec4(sceneColor * ao, 1.0));
+    }
 }

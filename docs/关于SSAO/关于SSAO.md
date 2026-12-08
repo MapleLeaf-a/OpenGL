@@ -44,3 +44,14 @@ uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
 ## 开始采样！
 ![](./开始采样！1.jpg)
 ![](./开始采样！2.jpg)
+
+
+## 效果
+- 无SSAO
+![](./无SSAO.png)
+- 有SSAO（495采样点）
+![](./有SSAO.png)
+- 法线重建的结果
+![](./法线重建结果.png)
+- SSAO效果
+![](./SSAO.png)
