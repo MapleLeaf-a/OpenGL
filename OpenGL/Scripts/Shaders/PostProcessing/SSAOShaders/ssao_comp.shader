@@ -12,6 +12,18 @@ uniform sampler2D u_Depth;
 //投影矩阵的逆
 uniform mat4 u_InvProj;
 
+//投影矩阵，用于把采样点投回屏幕
+uniform mat4 u_Proj;
+
+//视空间采样半径
+uniform float u_Radius; 
+
+//深度偏移，抑制自遮挡，真实表面比采样点"明显更近"才算遮挡
+uniform float u_Bias;
+
+//采样数量
+const int SAMPLE_COUNT = 16;
+
 //将屏幕空间的像素逆变换回视空间
 vec3 Reconstruct(int px, int py, ivec2 size)
 {
@@ -59,7 +71,7 @@ void main()
     if (pixel.x >= size.x || pixel.y >= size.y) return;
     
     //重建法线
-    vec3 P  = Reconstruct(pixel.x, pixel.y, size);
+    vec3 P  = Reconstruct(pixel.x, pixel.y, size); //视空间下像素的位置
     vec3 PL = Reconstruct(pixel.x - 1, pixel.y, size);
     vec3 PR = Reconstruct(pixel.x + 1, pixel.y, size);
     vec3 PU = Reconstruct(pixel.x, pixel.y + 1, size);
@@ -72,29 +84,48 @@ void main()
     N = normalize(N);
     // imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
 
+    //直接用dx当切线
+    vec3 T = normalize(dx);
+    //副切线用N,T叉乘
+    vec3 B = cross(N, T);
+    //构建TBN矩阵
+    mat3 TBN = mat3(T, B, N);
 
-    uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
     
+    //开始采样！
 
-    // //采样深度纹理得到当前像素深度
-    // float depth = texelFetch(u_Depth, pixel, 0).r;
+    uint seed = uint(pixel.x) << 16 | uint(pixel.y);
 
-    // float occlusion = 0.0;
-    // float bias = 0.000005;
-    // int n = 2;
-    // int SAMPLE_COUNT = (2 * n + 1) * (2 * n + 1);
-    // for (int x = -n; x <= n; x++)
-    // {
-    //     for (int y = -n; y <= n; y++)
-    //     {
-    //         if (x == 0 && y == 0) continue;
-    //         float sceneZ = texelFetch(u_Depth, ivec2(pixel.x + x, pixel.y + y), 0).r;
-    //         occlusion += sceneZ < depth - bias ? 1.0 : 0.0;
-    //     }
-    // }
+    float occlusion = 0.0;
+    for (int i = 0; i < SAMPLE_COUNT; i++)
+    {
+        //半球随机均匀采样
+        vec3 localDir = UniformHemiRandomSample(seed);
+        vec3 samplePoint = P + TBN * localDir * u_Radius; //视空间下的采样点
 
-    // float ao = 1.0 - occlusion / SAMPLE_COUNT; //非遮挡点的比例
+        //投影回屏幕
+        vec4 clip = u_Proj * vec4(samplePoint, 1.0); //Proj投影
+        if (clip.w <= 0.0) continue; //采样点在相机后面，舍去
+        vec2 ndc = clip.xy / clip.w; //转到ndc
+        if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) continue; //采样点出屏了，舍去
 
-    // //写入输出图像
-    // imageStore(u_AOImage, pixel, vec4(ao, ao, ao, 1.0));
+        //映射得到屏幕空间对应的像素
+        ivec2 samplePointPixel = clamp(ivec2( (ndc * 0.5 + 0.5) * vec2(size) ),
+                                       ivec2(0), size - 1);
+
+        float sceneZ = Reconstruct(samplePointPixel.x, samplePointPixel.y,
+                        size).z; //采样点在depth buffer里面对应位置(samplePointPixel)的深度值，不一定是这个采样点的深度
+        //之所以要重建是因为depth buffer值是[0.0,1.0]的,不能直接和采样点真实深度去比
+        float sampleZ = samplePoint.z; //采样点深度
+        
+        //距离衰减：采到的像素和当前片元深度差太大 → 判定为"另一个物体"，不参与遮蔽。abs(P.z - sceneZ) 越小说明是同一面墙，权重越高；超过 u_Radius 就衰减到 0
+        float rangeCheck = smoothstep(0.0, 1.0, u_Radius / abs(P.z - sceneZ));
+
+        occlusion += (sampleZ < sceneZ - u_Bias ? 1.0 : 0.0) * rangeCheck; //相机是看向-z方向的，越近应该z越大
+    }
+
+    float ao = 1.0 - occlusion / SAMPLE_COUNT; //非遮挡点的比例
+
+    //写入输出图像
+    imageStore(u_AOImage, pixel, vec4(ao, ao, ao, 1.0));
 }

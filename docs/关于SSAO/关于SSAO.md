@@ -1,3 +1,6 @@
+## 什么是SSAO
+![](./WhySSAO.png)
+
 ## SSAO如果我们没有法线贴图，只有深度图，应该如何重建法线？
 ![](./重建法线.jpg)
 
@@ -34,3 +37,10 @@ float Rand(inout uint seed)
 //从像素坐标构造种子，无损打包
 uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
 ```
+
+## TBN矩阵
+![](./TBN矩阵.jpg)
+
+## 开始采样！
+![](./开始采样！1.jpg)
+![](./开始采样！2.jpg)
