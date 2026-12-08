@@ -4,11 +4,15 @@
 
 #include "Scene.h"
 #include "GameObject.h"
+#include "SSAO.h"
 
 namespace EditorPanel
 {
     //选中的GO
     inline GameObject* selectedGO = nullptr; //cpp17 inline变量:header-only被多处include也只有一个实例。在 C++17 之前，如果你在头文件中定义一个全局变量（非 const 或 constexpr），当这个头文件被多个源文件包含时，链接器会报“多重定义”错误
+
+    //是否显示SSAO的Debug面板
+    inline bool showSSAODebugPanel = true;
 
     inline void DrawNode(Scene& scene, GameObject* go); //前向声明给DrawHierarchy调用
     
@@ -146,5 +150,35 @@ namespace EditorPanel
         ImGui::End();
     }
 
-    
+    //绘制ssaoDebugPanel
+    inline void DrawSSAODebugPanel(SSAO& ssao)
+    {
+        if (!showSSAODebugPanel) 
+        {
+            ImGui::Begin("Stats");
+            if (ImGui::Button("OpenSSAODebugPanel"))
+            {
+                showSSAODebugPanel = true;
+            }
+            ImGui::End();
+            return;
+        }
+
+        if (ImGui::Begin("SSAODebugPanel", &showSSAODebugPanel)) //添加第二个bool参数,面板就会出现关闭按钮
+        {
+            ImGui::SliderFloat("Radius", &ssao.Radius, 0.05f, 3.0f, "%.3f");
+
+            ImGui::SliderFloat("Bias", &ssao.Bias, 0.0f, 0.2f, "%.4f");
+
+            ImGui::Separator();
+
+            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on"};
+            int debugMode = (int)ssao.DebugMode;
+            if (ImGui::Combo("DebugMode", &debugMode, debugModeNames, IM_ARRAYSIZE(debugModeNames)))
+            {
+                ssao.DebugMode = (SSAODebugModeEnum) debugMode;
+            }
+        }
+        ImGui::End();
+    }
 }

@@ -5,6 +5,14 @@
 #include "FrameBuffer.h"
 #include "Shader.h"
 
+enum class SSAODebugModeEnum : int
+{
+    Normal, //法线贴图
+    SSAO, //SSAO贴图
+    Scene_with_SSAO_off,
+    Scene_with_SSAO_on
+};
+
 class SSAO
 {
 public:
@@ -18,6 +26,13 @@ public:
     //获取颜色附件以显示SSAO的渲染效果
     GLuint GetAOTexture() const { return m_AOFBO.GetColorTexture();}
 
+    //可调参数
+    //视空间采样半径
+    float Radius = 0.5f;
+    //深度偏移
+    float Bias = 0.02f; 
+    //调试模式，"Normal"法线贴图, "SSAO"SSAO贴图, "Scene with SSAO off", "Scene with SSAO on"
+    SSAODebugModeEnum DebugMode = SSAODebugModeEnum::Scene_with_SSAO_on;
 private:
     FrameBuffer m_AOFBO; //将对屏幕空间的深度的采样结果写入AOFBO
 };

@@ -199,8 +199,9 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     ssaoShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
     
     ssaoShader.SetUniformMat4f("u_Proj", camera.GetProjectionMatrix());
-    ssaoShader.SetUniform1f("u_Radius", 0.5f);
-    ssaoShader.SetUniform1f("u_Bias", 0.02f);
+    ssaoShader.SetUniform1f("u_Radius", ssao.Radius);
+    ssaoShader.SetUniform1f("u_Bias", ssao.Bias);
+    ssaoShader.SetUniform1i("u_DebugMode", (int)ssao.DebugMode);
 
     constexpr unsigned int workGroupSize_x = 16;
     constexpr unsigned int workGroupSize_y = 16;

@@ -21,6 +21,9 @@ uniform float u_Radius;
 //深度偏移，抑制自遮挡，真实表面比采样点"明显更近"才算遮挡
 uniform float u_Bias;
 
+//调试模式，"Normal"法线贴图, "SSAO"SSAO贴图, "Scene with SSAO off", "Scene with SSAO on"
+uniform int u_DebugMode;
+
 //采样数量
 const int SAMPLE_COUNT = 16;
 
@@ -82,7 +85,10 @@ void main()
 
     vec3 N = cross(dx, dy);
     N = normalize(N);
-    // imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
+    if (u_DebugMode == 0){ //只输出法线贴图
+        imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
+        return;
+    }
 
     //直接用dx当切线
     vec3 T = normalize(dx);
