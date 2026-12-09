@@ -127,6 +127,7 @@ void main()
 {
     float shadow = CaculateShadow(v_Pos);
 
+    color = vec4(0.0);
     for (int i = 0; i < ub_Light.count; ++i)
     {
         color += (1.0f - shadow) * BlinnPhong(ub_Light.lights[i]);
