@@ -35,7 +35,7 @@ float Rand(inout uint seed)
 }
 
 //从像素坐标构造种子，无损打包
-uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
+uint seed = uint(pixel.x) << 16 | uint(pixel.y);
 ```
 
 ## TBN矩阵
@@ -55,3 +55,21 @@ uint seed = uint(pixel.x) >> 16 | uint(pixel.y);
 ![](./法线重建结果.png)
 - SSAO效果
 ![](./SSAO.png)
+
+为了用最少量的性能最大化收益，我们在SSAO之后加一个简单的盒式模糊Pass。接下来我们来做一下效果及其性能对比
+情况1：1024采样点，无模糊，38FPS
+- SSAO图
+![](./对比1.png)
+- 效果图
+![](./对比2.png)
+情况2：32采样点，模糊半径5（做11*11的卷积），165FPS（已跑满垂直同步，和屏幕刷新率一致）
+- SSAO图
+![](./对比3.png)
+- 效果图
+![](./对比4.png)
+显然效果是显著的，在效果图几乎一致的情况下做模糊比更多的采样点性能足足高了近5倍
+
+## 关于ping-pong
+- 什么是ping-pong？
+![](./ping-pong.png)
+这就是为什么在模糊的时候不能只用一张纹理同时作为输入输出

@@ -43,7 +43,9 @@
   - SSAO 走 **Compute Shader**：`glBindImageTexture` 写 AO 纹理、`glDispatchCompute` 按 16×16 工作组派发、`glMemoryBarrier` 保证时序正确
   - 仅用**深度重建**：`u_InvProj` 反投影得到视空间位置 → 相邻像素差分得到法线 → 以 `dx` 为切线构造 TBN → 半球采样
   - 采样方向由 **PCG 哈希**逐像素生成，配 `rangeCheck` 距离衰减与 `bias` 抑制自遮挡
-  - 合成阶段可直接在同一次 dispatch 内完成（`sceneColor * ao`），并用 `u_DebugMode` 切换 Normal / AO / 原场景 / 合成结果四种视图
+  - **盒式模糊 Pass**（Compute Shader）：对 AO 纹理做 `(2r+1)²` 的盒状卷积，模糊后再乘到场景颜色上；`BlurRadius = 0` 时退化为恒等卷积，便于对比
+  - 用 `u_DebugMode` 切换 Normal / AO / 原场景 / 原场景 + AO 四种调试视图
+  - **性能取舍**：用采样数压噪不如用模糊压噪（实测见「核心要点」）
 
 ---
 
@@ -94,9 +96,9 @@ OpenGL(Manually)/
 │       │   ├── BlinnPhongShaders/  # 主渲染着色器（Blinn-Phong + 多光源 UBO + 阴影采样）
 │       │   ├── GizmoShaders/       # 光源图标（Billboard）着色器
 │       │   ├── ShadowShaders/      # 阴影深度 Pass 着色器
-│       │   └── PostProcessing/SSAOShaders/  # SSAO 计算着色器（#version 430 core）
+│       │   └── PostProcessing/SSAOShaders/  # SSAO 与模糊的计算着色器（#version 430 core）
 │       ├── PostProcessing/
-│       │   └── SSAO.h              # SSAO 资源（AO 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       │   └── SSAO.h              # SSAO 资源（AO 纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
 │       ├── EditorPanel/
 │       │   ├── EditorPanel.h       # Hierarchy / Inspector / Stats / SSAO 面板
 │       │   └── DefaultDockLayout.h # DockSpace 默认布局预设（DockBuilder）
@@ -204,7 +206,7 @@ make -j$(nproc)
 
 1. 创建 2560×1600 窗口并初始化 OpenGL 4.x 上下文；
 2. 搭建场景：主相机 + 平面（Blinn-Phong）+ 通过 assimp 加载的 `KAZUHA.fbx` / `firefly.fbx` / `StarRail.obj` 模型 + 球和立方体 + 方向光 / 点光源；
-3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着用 Compute Shader 计算 SSAO 并合成到场景颜色，最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / SSAO 面板。
+3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着用 Compute Shader 计算 SSAO、再经盒式模糊 Pass 合成到场景颜色，最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / SSAO 面板。
 
 **编辑器面板**
 
@@ -214,7 +216,7 @@ make -j$(nproc)
 | Inspector | 选中物体的 Name、Transform，以及各 Component 的可编辑参数 |
 | Scene | 场景实时渲染结果（FBO 纹理），随面板大小自适应 |
 | Stats | FPS、每帧耗时、MeshRenderer 数量 |
-| SSAODebugPanel | 采样半径 / 深度偏移调节，以及 Normal / AO / 原场景 / 原场景+AO 视图切换（面板右上角可关闭，从 `Stats` 菜单重新打开） |
+| SSAODebugPanel | 采样半径 / 深度偏移 / 采样数 / 模糊半径调节，以及 Normal / AO / 原场景 / 原场景+AO 视图切换（面板右上角可关闭，从 `Stats` 菜单重新打开） |
 
 **相机操作**：按住鼠标右键进入自由视角（WASD 移动 + 鼠标转向），松开恢复。
 
@@ -285,7 +287,9 @@ graph TD
   - **构造 TBN**：`dx` 已由 `N = cross(dx,dy)` 保证位于切平面内，直接 `T = normalize(dx)`、`B = cross(N, T)`；因 AO 半球绕 N 旋转对称，`T` 的选取是任意的
   - **半球采样**：单位半球上**让 z 均匀分布**（阿基米德球带面积定理），`r = √(1-z²)`、方位角由 PCG 哈希逐像素随机；再经 TBN 变换到视空间
   - **遮挡判定**：采样点投回屏幕取该像素真实视空间深度，`rangeCheck` 按深度差衰减（避免采到另一个物体），`bias` 抑制自遮挡
-  - **资源与职责分离**：`SSAO` 类只持有 AO 纹理与可调参数，所有 GL 调用（image 绑定 / dispatch / barrier）都在 `Renderer::RenderSSAOPass` 里
+  - **资源与职责分离**：`SSAO` 类只持有 AO / Blur 两张纹理与可调参数，所有 GL 调用（image 绑定 / dispatch / barrier）都在 `Renderer::RenderSSAOPass` 与 `RenderSSAOBlurPass` 里
+  - **盒式模糊（性能关键）**：AO 是低频信号，「用采样数换噪声」不如「用模糊换噪声」。同场景实测：**1024 次采样 + 无模糊 ≈ 38 FPS**，**32 次采样 + 11×11 盒式模糊 ≈ 165 FPS**（已跑满垂直同步），两者观感几乎一致，**后者快约 5 倍**
+  - **为什么必须 ping-pong**：模糊的输入是 AO 纹理、输出是另一张 `BlurFBO`。若读写同一张纹理，compute 分批调度会读到「已经被模糊过一遍」的值，表现为周期性横条 / 黑线（in-place blur 的经典陷阱）
 - **模型加载**：`Model` 递归处理 assimp 节点树，每个子网格生成一个 `GameObject` + `MeshRenderer`；贴图路径拼接模型目录解决相对路径 / 中文路径导致的加载失败
 
 ### 着色器
@@ -296,6 +300,7 @@ graph TD
 - **ShadowShaders / shadow_vert.shader**：阴影深度 Pass 顶点着色器，`gl_Position = u_LightProj * u_LightView * u_Model * vec4(position, 1.0)`，把顶点变换到光源裁剪空间。
 - **ShadowShaders / shadow_frag.shader**：阴影深度 Pass 片元着色器（深度已由硬件自动写入，无需额外输出）。
 - **PostProcessing/SSAOShaders / ssao_comp.shader**（`#version 430 core`）：SSAO 计算着色器。`layout(local_size_x=16, local_size_y=16)` 按像素派发，`layout(rgba8, binding=0) writeonly uniform image2D u_AOImage` 作为输出图像；内部完成反投影、法线重建、TBN 构造、半球采样、`rangeCheck` 与 `bias`，并由 `u_DebugMode` 切换输出（法线 / AO / 原场景 / 原场景+AO）。
+- **PostProcessing/SSAOShaders / ssao_blur_comp.shader**（`#version 430 core`）：AO 模糊 + 合成。对 `u_SSAO` 做 `(2*u_BlurRadius+1)²` 的盒状卷积（越界采样用 `clamp` 到边缘），再把结果乘到 `u_Color`（sceneFBO 颜色）上写入 `u_OutImage`；输入与输出分属两张纹理，避免读写别名。
 
 ---
 
