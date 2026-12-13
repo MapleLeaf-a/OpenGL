@@ -188,6 +188,8 @@ int main(void)
     std::string ssaoCompFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_comp.shader";
     ComputeShader ssaoShader(ssaoCompFilePath);
 
+    std::string ssaoBlurCompFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_blur_comp.shader";
+    ComputeShader ssaoBlurShader(ssaoBlurCompFilePath);
 
     Renderer renderer;
 
@@ -223,6 +225,8 @@ int main(void)
     /* Loop until the user closes the window */
     while (!glfwWindowShouldClose(window))
     {
+        ///=======================逻辑Tick=========================
+
         //更新输入状态
         Input::Update(); 
 
@@ -235,6 +239,55 @@ int main(void)
         kazuhaRoot->GetTransform().LookAt(camTransform);
         cube->GetTransform().LookAt(camTransform);
 
+        {
+            if (Input::GetMouseButton(MouseButton::Right))
+            {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED); //按住右键隐藏光标
+                
+                if (Input::GetKey(KeyCode::W))
+                {
+                    camTransform.Translate(camTransform.GetWorldForward() * camSpeed * Time::DeltaTime());
+                }
+                if (Input::GetKey(KeyCode::S))
+                {
+                    camTransform.Translate(-camTransform.GetWorldForward() * camSpeed * Time::DeltaTime());
+                }
+                if (Input::GetKey(KeyCode::A))
+                {
+                    camTransform.Translate(-camTransform.GetWorldRight() * camSpeed * Time::DeltaTime());
+                }
+                if (Input::GetKey(KeyCode::D))
+                {
+                    camTransform.Translate(camTransform.GetWorldRight() * camSpeed * Time::DeltaTime());
+                }
+
+                glm::vec2 delta = Input::GetMouseDelta();
+                float mouseSensitivity = 0.01f; //鼠标灵敏度
+
+                //水平时绕世界y旋转
+                if (std::abs(delta.x) > EPS)
+                {
+                    camTransform.Rotate(glm::vec3(0, 1, 0) * -delta.x * mouseSensitivity);
+                }
+                //垂直时绕本地right旋转
+                if (std::abs(delta.y) > EPS)
+                {
+                    camTransform.Rotate(camTransform.GetWorldRight() * -delta.y * mouseSensitivity);
+                }
+                if (Input::GetKeyDown(KeyCode::Shift))
+                {
+                    camSpeed *= 2;
+                }
+            }
+            else
+            {
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL); //松开右键显示光标
+                camSpeed = 5.0f;
+            }
+        }
+
+
+        ///=======================渲染Tick=========================
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -293,53 +346,6 @@ int main(void)
 
         renderer.RenderLightGizmos(scene, cameraComp, gizmoShader, &pointLightIcon, &dirLightIcon);
 
-        {
-            if (Input::GetMouseButton(MouseButton::Right))
-            {
-                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED); //按住右键隐藏光标
-                
-                if (Input::GetKey(KeyCode::W))
-                {
-                    camTransform.Translate(camTransform.GetWorldForward() * camSpeed * Time::DeltaTime());
-                }
-                if (Input::GetKey(KeyCode::S))
-                {
-                    camTransform.Translate(-camTransform.GetWorldForward() * camSpeed * Time::DeltaTime());
-                }
-                if (Input::GetKey(KeyCode::A))
-                {
-                    camTransform.Translate(-camTransform.GetWorldRight() * camSpeed * Time::DeltaTime());
-                }
-                if (Input::GetKey(KeyCode::D))
-                {
-                    camTransform.Translate(camTransform.GetWorldRight() * camSpeed * Time::DeltaTime());
-                }
-
-                glm::vec2 delta = Input::GetMouseDelta();
-                float mouseSensitivity = 0.01f; //鼠标灵敏度
-
-                //水平时绕世界y旋转
-                if (std::abs(delta.x) > EPS)
-                {
-                    camTransform.Rotate(glm::vec3(0, 1, 0) * -delta.x * mouseSensitivity);
-                }
-                //垂直时绕本地right旋转
-                if (std::abs(delta.y) > EPS)
-                {
-                    camTransform.Rotate(camTransform.GetWorldRight() * -delta.y * mouseSensitivity);
-                }
-                if (Input::GetKeyDown(KeyCode::Shift))
-                {
-                    camSpeed *= 2;
-                }
-            }
-            else
-            {
-                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL); //松开右键显示光标
-                camSpeed = 5.0f;
-            }
-        }
-
         
         //解绑场景FBO
         sceneFBO.Unbind();
@@ -348,15 +354,20 @@ int main(void)
         {
             //此时sceneFBO的深度纹理已经写完,可以直接进行采样
             renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+            renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
         }
 
         if (ssao.DebugMode == SSAODebugModeEnum::Scene_with_SSAO_off) 
         {
             ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));
         }
+        else if (ssao.DebugMode == SSAODebugModeEnum::Normal)
+        {
+             ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        }
         else
         {
-            ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+            ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
                     avail, //指定这张图片要画多大
                     ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
         }

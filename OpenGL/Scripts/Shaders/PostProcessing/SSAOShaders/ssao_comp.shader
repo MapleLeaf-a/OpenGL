@@ -9,8 +9,6 @@ layout(rgba8, binding = 0) writeonly uniform image2D u_AOImage;
 //采样器纹理:sceneFBO的深度纹理
 uniform sampler2D u_Depth;
 
-uniform sampler2D u_Color; //sceneFBO的颜色纹理
-
 //投影矩阵的逆
 uniform mat4 u_InvProj;
 
@@ -135,14 +133,7 @@ void main()
     float ao = 1.0 - occlusion / u_SampleCount; //非遮挡点的比例
 
     //写入输出图像
-    if (u_DebugMode == 1){ //输出ao图
+    if (u_DebugMode == 1 || u_DebugMode == 3){ //直接输出ao图
         imageStore(u_AOImage, pixel, vec4(ao, ao, ao, 1.0));
-    }
-
-    if (u_DebugMode == 3) //输出ao叠加颜色图
-    {
-        vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
-        vec3 sceneColor = texture(u_Color, uv).rgb;
-        imageStore(u_AOImage, pixel, vec4(sceneColor * ao, 1.0));
     }
 }

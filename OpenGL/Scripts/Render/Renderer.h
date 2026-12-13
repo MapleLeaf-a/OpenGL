@@ -62,6 +62,9 @@ public:
 	//渲染后处理SSAO Pass
 	void RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader& ssaoShader, CameraComponent& camera);
 
+	//渲染模糊SSAO Pass
+	void RenderSSAOBlurPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader& ssaoBlurShader);
+
 private:
 
 	//用于承载gizmo图标的四边形Mesh

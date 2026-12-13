@@ -172,6 +172,8 @@ namespace EditorPanel
 
             ImGui::SliderInt("SampleCount", &ssao.SampleCount, 16, 1024);
 
+            ImGui::SliderInt("BlurRadius", &ssao.BlurRadius, 0, 20);
+
             ImGui::Separator();
 
             static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on"};

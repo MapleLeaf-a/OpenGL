@@ -182,9 +182,9 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
 {
     const int width = sceneFBO.GetWidth();
     const int height = sceneFBO.GetHeight();
-    ssao.Resize(width, height); //设置ssao的FBO大小，让AO纹理尺寸和场景一致
+    ssao.ResizeAO(width, height); //设置ssao的FBO大小，让AO纹理尺寸和场景一致
 
-    //将AO纹理绑定到 图像 的0号槽位
+    //将AO纹理绑定到 图像 的0号槽位(被写入的)
     glBindImageTexture(0, ssao.GetAOTexture(),
                        0, GL_FALSE, 0, 
                        GL_WRITE_ONLY, GL_RGBA8);
@@ -192,12 +192,12 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     //绑定sceneFBO的深度纹理到 采样器 的0号槽位(不会和图像读写冲突的，因为他们分属不同的寄存器)
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, sceneFBO.GetDepthTexture());
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
+    // glActiveTexture(GL_TEXTURE1);
+    // glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
 
     ssaoShader.Bind();
     ssaoShader.SetUniform1i("u_Depth", 0);
-    ssaoShader.SetUniform1i("u_Color", 1);
+    // ssaoShader.SetUniform1i("u_Color", 1);
 
     ssaoShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
     
@@ -210,6 +210,40 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
     constexpr unsigned int workGroupSize_x = 16;
     constexpr unsigned int workGroupSize_y = 16;
     ssaoShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
+                        (height + workGroupSize_y - 1) / workGroupSize_y, 1);
+
+    //加屏障
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
+                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+}
+
+void Renderer::RenderSSAOBlurPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader &ssaoBlurShader)
+{
+    const int width = sceneFBO.GetWidth();
+    const int height = sceneFBO.GetHeight();
+    ssao.ResizeBlur(width, height);
+
+    //将Blur纹理绑定到 图像 的0号槽位(被写入的)
+    glBindImageTexture(0, ssao.GetBlurTexture(), 0, GL_FALSE, 0, 
+                       GL_WRITE_ONLY, GL_RGBA8);
+
+    //绑定AO图到 采样器 的0号槽位
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, ssao.GetAOTexture());
+    //绑定sceneFBO的颜色纹理到 采样器 的1号槽位
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
+
+    ssaoBlurShader.Bind();
+    
+    ssaoBlurShader.SetUniform1i("u_SSAO", 0);
+    ssaoBlurShader.SetUniform1i("u_Color", 1);
+    ssaoBlurShader.SetUniform1i("u_BlurRadius", ssao.BlurRadius);
+    ssaoBlurShader.SetUniform1i("u_DebugMode", (int)ssao.DebugMode);
+
+    constexpr unsigned int workGroupSize_x = 16;
+    constexpr unsigned int workGroupSize_y = 16;
+    ssaoBlurShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
                         (height + workGroupSize_y - 1) / workGroupSize_y, 1);
 
     //加屏障

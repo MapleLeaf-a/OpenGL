@@ -316,7 +316,7 @@ graph TD
 - [x] 完成各Component在Inspector里的自绘制
 - [ ] ImGuizmo 平移 / 旋转 / 缩放 Gizmo（旋转用轴角增量，绕开欧拉编辑的固有奇点）
 - [x] SSAO
-  - [ ] SSAO 的 Blur Pass（消除采样噪点）
+  - [x] SSAO 的 Blur Pass（消除采样噪点）
 - [ ] RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
 - [ ] PBR 材质完善（`PBRMaterial.h` 已有基类）

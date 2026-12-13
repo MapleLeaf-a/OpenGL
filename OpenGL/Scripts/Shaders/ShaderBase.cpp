@@ -16,6 +16,7 @@ ShaderBase::~ShaderBase()
     GLCall(glDeleteProgram(m_ProgramID));
 }
 
+//绑定Shader，告诉GPU接下来要用哪个shader
 void ShaderBase::Bind() const
 {
     GLCall(glUseProgram(m_ProgramID));
