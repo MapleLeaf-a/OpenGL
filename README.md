@@ -71,10 +71,13 @@
 
 ```
 OpenGL(Manually)/
+├── .github/workflows/doxygen.yml  # GitHub Actions：自动生成 Doxygen 文档并发布到 GitHub Pages
 ├── CMakeLists.txt                 # CMake 构建脚本（三平台通用）
 ├── OpenGL.sln                     # VS 解决方案（Windows 直接打开用）
+├── Doxyfile                       # Doxygen 配置（生成 API 文档）
 ├── Dependencies/                  # 第三方库（GLFW / GLEW / assimp 的头文件与 Windows 预编译 .lib）
 ├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO 等）
+│   └── doxygen/                   # Doxygen 生成的 HTML（本地生成，不入版本控制）
 ├── OpenGL/
 │   ├── OpenGL.sln / OpenGL.vcxproj # VS 工程文件
 │   ├── build/                      # VS 构建输出
@@ -304,9 +307,37 @@ graph TD
 
 ---
 
+## API 文档（Doxygen）
+
+所有非 `vendor/` 源码（共 45 个 `.h` / `.cpp`）都已按 Doxygen 规范添加 `///` 三斜杠注释（`@file` / `@brief` / `@param` / `@return` / `///<`），由仓库根目录的 `Doxyfile` 生成 HTML 文档。
+
+```powershell
+winget install Doxygen.Doxygen     # 只需装一次
+
+doxygen Doxyfile                   # 在仓库根目录执行，输出到 docs/doxygen/html/
+start docs/doxygen/html/index.html # 用浏览器打开（Linux: xdg-open）
+```
+
+- 生成内容：类继承关系图、文件/类/成员列表、函数参数说明、带语法高亮的源码浏览（`SOURCE_BROWSER = YES`）。
+- 配置要点：`INPUT` 为 `OpenGL/Scripts` + `README.md`（README 直接作为文档首页），`EXCLUDE` 排除 `vendor/`、`build/`、`x64/`；`EXTRACT_ALL / PRIVATE / STATIC = YES`，即使漏写注释的符号也会被收录。
+- 生成的 HTML 体积较大（约 500 个文件 / 3.8 MB），**不入版本控制**（已在 `.gitignore` 中忽略 `docs/doxygen/`）；拉取仓库后重新跑一次 `doxygen Doxyfile` 即可。
+
+### 在线文档（GitHub Pages）
+
+不想在本地装 Doxygen 也可以直接看：
+
+**https://Mapleleaf-a.github.io/OpenGL/**
+
+- 由 `.github/workflows/doxygen.yml` 自动构建：每次 push 到 `master`（或在 Actions 页面手动 `Run workflow`）时，云端会安装 `doxygen` + `graphviz`、执行 `doxygen Doxyfile`，再把 `docs/doxygen/html` 发布到 GitHub Pages。
+- 因为是每次现生成，**文档不会过期**，且主分支里不带任何 HTML 产物。
+- 首次使用需在仓库页面点一次：`Settings → Pages → Build and deployment → Source` 选 **GitHub Actions**。
+
+---
+
 ## 版本控制说明
 
 - `.vscode/`（`tasks.json` / `launch.json` / `c_cpp_properties.json`）为**项目级共享配置，随仓库提交**。仓库 `.gitignore` 已用 `!.vscode/` 覆盖全局忽略。
+- **`docs/doxygen/`（Doxygen 生成的 HTML）不入版本控制**，由 `Doxyfile` 现场生成；文档源就是带 `///` 注释的源码本身。
 - 构建产物（`build/`、`OpenGL/build/`、`*.obj`、`*.exe`、`*.pdb` 等）与 VS 用户文件（`*.user`、`*.suo` 等）已忽略。
 - `Dependencies/` 下的二进制库（`lib` / `bin`）默认被忽略，克隆后需自行放置依赖或调整忽略规则。
 

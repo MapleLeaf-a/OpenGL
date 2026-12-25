@@ -1,10 +1,16 @@
+/// @file DefaultDockLayout.h
+/// @brief 用 DockBuilder API 程序化地搭建默认停靠布局（仿 Unity）。
+
 #pragma once
 
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 
+/// @brief 默认停靠布局构建
 namespace DefaultDockLayout
 {
+    /// @brief 构建默认的 DockSpace 布局（左 Hierarchy、中 Scene、右 Inspector+Stats）
+    /// @param dockspaceID DockSpace 的 ImGuiID
     inline void BuildDefaultDockLayout(ImGuiID dockspaceID)
     {
         const ImVec2 viewportSize = ImGui::GetMainViewport()->WorkSize; //工作区域:视口大小减去任务栏、菜单栏、状态栏后的剩余空间

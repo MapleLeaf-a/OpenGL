@@ -1,3 +1,6 @@
+/// @file Mesh.cpp
+/// @brief Mesh 实现：VAO/VBO/IBO 初始化、绘制与程序化网格生成。
+
 #include "Mesh.h"
 #include "Renderer.h"
 #include <cmath>
@@ -6,6 +9,7 @@ Mesh::Mesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>&
     SetupMesh(vertices, indices);
 }
 
+/// @brief 创建并配置 VAO / VBO / IBO，布局固定为 position(3) + normal(3) + texCoord(2)
 void Mesh::SetupMesh(const std::vector<Vertex>& vertices, const std::vector<unsigned int>& indices) {
     m_VertexCount = vertices.size();
     m_IndexCount = indices.size();
@@ -27,12 +31,15 @@ void Mesh::SetupMesh(const std::vector<Vertex>& vertices, const std::vector<unsi
     m_IndexBuffer = std::make_unique<IndexBuffer> (indices.data(), static_cast<unsigned int>(indices.size()) );
 }
 
+/// @brief 通过 Renderer 提交一次索引绘制
 void Mesh::Draw(const Shader& shader, const Renderer& renderer) const {
     renderer.Draw(*m_VertexArray, *m_IndexBuffer, shader);
 }
 
-// ---- 静态工厂方法实现 ----
+/// @name 静态工厂方法实现
+/// @{
 
+/// @brief 单位立方体（边长 1，中心在原点，24 顶点 / 36 索引）
 std::shared_ptr<Mesh> Mesh::CreateCube() {
     // 6个面，每个面4个顶点，共24个顶点
     std::vector<Vertex> vertices = {
@@ -81,6 +88,7 @@ std::shared_ptr<Mesh> Mesh::CreateCube() {
     return std::make_shared<Mesh>(vertices, indices);
 }
 
+/// @brief 创建 XZ 平面，size 是总边长，法线朝 +Y
 //创建XZ平面,size是总大小
 std::shared_ptr<Mesh> Mesh::CreatePlane_XZ(float size) {
     float half = size * 0.5f;
@@ -94,6 +102,7 @@ std::shared_ptr<Mesh> Mesh::CreatePlane_XZ(float size) {
     return std::make_shared<Mesh>(vertices, indices);
 }
 
+/// @brief 创建 XY 平面，size 是总边长，法线朝 +Z
 //创建XY平面
 std::shared_ptr<Mesh> Mesh::CreatePlane_XY(float size) 
 {
@@ -108,6 +117,7 @@ std::shared_ptr<Mesh> Mesh::CreatePlane_XY(float size)
     return std::make_shared<Mesh>(vertices, indices);
 }
 
+/// @brief 创建 UV 球（球面坐标采样，segments 为经纬向分段数）
 std::shared_ptr<Mesh> Mesh::CreateSphere(int segments) {  //UV Sphere,利用球面坐标来生成球体的Mesh
     std::vector<Vertex> vertices;
     std::vector<unsigned int> indices;

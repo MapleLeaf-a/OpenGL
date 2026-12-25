@@ -1,0 +1,81 @@
+# =============================================================================
+#  Doxygen → GitHub Pages
+#
+#  作用：每次 push 到 master（或手动触发）时，在 GitHub 的云端机器上：
+#        1) 安装 doxygen + graphviz
+#        2) 跑 `doxygen Doxyfile` 生成 HTML 到 docs/doxygen/html
+#        3) 把 HTML 作为 Pages 制品上传并发布
+#  结果：https://<用户名>.github.io/<仓库名>/
+#        本仓库 = https://mapleleaf-a.github.io/OpenGL/
+#
+#  首次使用只需在 GitHub 仓库页面点一次：
+#      Settings → Pages → Build and deployment → Source 选 "GitHub Actions"
+#
+#  生成的 HTML 不入版本控制（见 .gitignore 的 docs/doxygen/），
+#  每次都是在云端现生成，所以文档永远不会过期。
+# =============================================================================
+name: Doxygen Docs
+
+on:
+  push:
+    branches: [master]
+  # 允许在 Actions 页面手动点 "Run workflow" 重新生成
+  workflow_dispatch:
+
+# GitHub Pages 部署所需的最小权限
+permissions:
+  contents: read   # 读仓库源码
+  pages: write     # 写 Pages
+  id-token: write  # OIDC 部署鉴权
+
+# 同一时间只跑一个 Pages 部署；不取消正在进行的部署，避免发布到一半
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------- 构建HTML
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 安装 Doxygen 与 Graphviz
+        # graphviz 用于绘制类继承图 / 协作图（Doxyfile 中 HAVE_DOT = NO 时不会用到，
+        # 但装上后把 HAVE_DOT 改成 YES 就能直接出图，不用再改 workflow）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen graphviz
+          echo "doxygen: $(doxygen --version)"
+          echo "dot    : $(dot -V 2>&1)"
+
+      - name: 生成 API 文档
+        # 在仓库根目录执行，Doxyfile 里的相对路径（./OpenGL/Scripts、./README.md）才会生效
+        run: doxygen Doxyfile 2>&1 | tee doxygen.log
+
+      - name: 检查产物
+        run: |
+          test -f docs/doxygen/html/index.html || { echo "::error::未生成 index.html"; exit 1; }
+          echo "生成文件数: $(find docs/doxygen/html -type f | wc -l)"
+          echo "总体积    : $(du -sh docs/doxygen/html | cut -f1)"
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 上传 Pages 制品
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/doxygen/html
+
+  # ---------------------------------------------------------------- 发布到Pages
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

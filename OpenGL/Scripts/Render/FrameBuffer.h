@@ -1,35 +1,42 @@
+/// @file FrameBuffer.h
+/// @brief 通用离屏帧缓冲（颜色 + 深度附件）。
+
 #pragma once
 
 #include <GL/glew.h>
 
 #include <iostream>
 
+/// @brief FrameBuffer 的创建参数（全部有默认值）。
 struct FrameBufferParams
 {
-    int Width        = 1920;
-    int Height       = 1080;
-    GLenum ColorFormat = GL_RGBA8;
-    GLenum DepthFormat = GL_DEPTH_COMPONENT24;
-    bool HasColor    = true; //false表示只写深度
-    bool ClampToBorder = false; //纹理参数,阴影图必须true,边框填1.0
-    bool LinearFilter = true; //纹理参数,阴影图必须false(NEAREST)
+    int Width          = 1920;                    ///< 宽（像素）
+    int Height         = 1080;                    ///< 高（像素）
+    GLenum ColorFormat = GL_RGBA8;                ///< 颜色附件内部格式
+    GLenum DepthFormat = GL_DEPTH_COMPONENT24;    ///< 深度附件内部格式
+    bool HasColor      = true;                    ///< false 表示只写深度（如 ShadowMap）
+    bool ClampToBorder = false;                   ///< 纹理参数，阴影图必须 true，边框填 1.0
+    bool LinearFilter  = true;                    ///< 纹理参数，阴影图必须 false（NEAREST）
 };
 
-
+/// @brief 通用 FBO 封装：管理颜色 / 深度纹理、Bind/Unbind 与 Resize。
+/// @note Bind/Unbind 会保存并恢复进入前的 FBO 与视口，因此支持嵌套 Pass。
 class FrameBuffer
 {
 public:
+    /// @brief 按参数创建 FBO 及其附件
     FrameBuffer(const FrameBufferParams& params) : m_Params(params)
     {
         Generate();
     }
 
+    /// @brief 释放 FBO 与纹理
     ~FrameBuffer()
     {
         Destroy();
     }
 
-    //切换到离屏渲染
+    /// @brief 切换到离屏渲染（保存旧 FBO/视口，设 viewport，清屏）
     void Bind()
     {
         glGetIntegerv(GL_FRAMEBUFFER_BINDING, &m_SavedFBO); //保存进来前绑定的FBO
@@ -39,7 +46,7 @@ public:
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //清空旧颜色&深度缓冲，防止旧数据残留
     }
 
-    //解绑,回到默认帧缓冲(屏幕)
+    /// @brief 解绑并恢复进入前的 FBO 与视口
     void Unbind()
     {
         glBindFramebuffer(GL_FRAMEBUFFER, m_SavedFBO); //把渲染目标切换回保存的进入前的FBO
@@ -47,6 +54,9 @@ public:
         glViewport(m_SavedViewport[0], m_SavedViewport[1], m_SavedViewport[2], m_SavedViewport[3]);
     }
 
+    /// @brief 如果尺寸发生变化，会重建所有附件
+    /// @param width 新宽度
+    /// @param height 新高度
     void Resize(int width, int height)
     {
         if (width <= 0 || height <= 0) return;
@@ -57,21 +67,25 @@ public:
         Generate();          
     }
 
+    /// @brief 获取颜色附件纹理 ID
     GLint GetColorTexture() const { return m_ColorTexture; }
+    /// @brief 获取深度附件纹理 ID
     GLint GetDepthTexture() const { return m_DepthTexture; }
 
+    /// @brief 获取 FBO 宽度
     int GetWidth() const { return m_Params.Width; }
+    /// @brief 获取 FBO 高度
     int GetHeight() const { return m_Params.Height; }
 
 private:
-    FrameBufferParams m_Params;
+    FrameBufferParams m_Params;                    ///< 创建参数
 
     //保存进入前的视口,渲染完阴影后恢复主窗口视口
-    GLint m_SavedViewport[4] = { 0, 0, 0, 0 };
+    GLint m_SavedViewport[4] = { 0, 0, 0, 0 };    ///< 进入前的 viewport
     //保存进入前的FBO,防止给之前的Pass送到0(屏幕)上
-    GLint m_SavedFBO = 0; // Bind 时记录,Unbind 时恢复
+    GLint m_SavedFBO = 0;                          ///< 进入前绑定的 FBO ID（Unbind 时恢复）
 
-    unsigned int m_FBO = 0; //FBOFramebuffer Object，帧缓冲对象
+    unsigned int m_FBO = 0;                        ///< FBO 句柄
     /* FBO（Framebuffer Object，帧缓冲对象） 是 OpenGL 提供的一个“画板”。
     默认情况下，OpenGL 的渲染结果会直接显示在屏幕上，这个默认的“画板”叫默认帧缓冲（Default Framebuffer）。
     而 FBO 是一个离屏（Off-screen）画板，它的渲染结果不会显示在屏幕上，而是存入纹理（Texture）或渲染缓冲（Renderbuffer）中，供后续使用。
@@ -84,6 +98,7 @@ private:
     unsigned int m_ColorTexture = 0; //颜色附件
     unsigned int m_DepthTexture = 0; //深度附件
 
+    /// @brief 设置纹理过滤 / 包裹参数（依据 m_Params）
     //设置纹理参数
     void SetTextureParams()
     {
@@ -110,6 +125,7 @@ private:
         GL_TEXTURE_MIN/MAG_FILTER	GL_LINEAR	        GL_NEAREST	        深度纹理用最近邻采样（线性采样会导致深度值被平均，产生错误的阴影）*/
     }
 
+    /// @brief 创建 FBO、颜色 / 深度纹理并附加，最后检查完整性
     //创建所有资源
     void Generate()
     {
@@ -170,6 +186,7 @@ private:
         glBindFramebuffer(GL_FRAMEBUFFER, m_SavedFBO); 
     }
 
+    /// @brief 销毁 FBO 与纹理
     //销毁所有资源
     void Destroy()
     {

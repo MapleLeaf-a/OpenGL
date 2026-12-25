@@ -1,3 +1,6 @@
+/// @file Main.cpp
+/// @brief 程序入口：窗口 / GL 上下文初始化、场景搭建与主循环（逻辑 Tick + 渲染 Tick）。
+
 #include <GL/glew.h> //最先include
 #include <GLFW/glfw3.h>
 
@@ -37,11 +40,13 @@
 #include "EditorPanel.h"
 #include "DefaultDockLayout.h"
 
-static const float EPS = 1.0f;
+static const float EPS = 1.0f;   ///< 鼠标输入死区阈值
 
-static const int WINDOW_WIDTH = 2560;
-static const int WINDOW_HEIGHT = 1600;
+static const int WINDOW_WIDTH = 2560;    ///< 初始窗口宽
+static const int WINDOW_HEIGHT = 1600;   ///< 初始窗口高
 
+/// @brief 程序入口
+/// @return 0 正常退出；-1 窗口创建失败；-2 glewInit 失败
 int main(void)
 {
     GLFWwindow* window;
@@ -293,6 +298,8 @@ int main(void)
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
+        /// @name 编辑器 DockSpace
+        /// @{
         //纯哈希,不依赖上下文.是为了下面的几个函数指向同一块区域
         static const ImGuiID editorDockSpaceID = ImHashStr("EditorDockSpace");
         //只在从未有过预设时构建一次(首次运行 / 删过 ini / 换过 id)
@@ -306,6 +313,7 @@ int main(void)
         EditorPanel::DrawInspector(scene);
         EditorPanel::DrawStats(scene);
         EditorPanel::DrawSSAODebugPanel(ssao);
+        /// @}
 
         //imgui scene开始
         ImGui::Begin("Scene");

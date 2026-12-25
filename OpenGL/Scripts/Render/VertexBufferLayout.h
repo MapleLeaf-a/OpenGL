@@ -1,16 +1,22 @@
+/// @file VertexBufferLayout.h
+/// @brief 顶点布局描述：把 C++ 侧的类型/数量转成 glVertexAttribPointer 所需的参数。
+
 #pragma once
 
 #include <vector>
 #include <type_traits>
 #include "Renderer.h"
 
-//对应glVertexAttribPointer中的部分参数
+/// @brief 单个顶点属性的描述，对应 glVertexAttribPointer 的参数。
 struct VertexBufferElement
 {
-	unsigned int type;  //每个分量的数据类型
-	unsigned int count; //每个顶点的属性分量个数
-	unsigned char normalized; //是否将数据归一化
+	unsigned int type;         ///< 每个分量的数据类型（GL_FLOAT / GL_UNSIGNED_INT / GL_UNSIGNED_BYTE）
+	unsigned int count;        ///< 该属性的分量个数
+	unsigned char normalized;  ///< 是否将数据归一化
 
+	/// @brief 根据 GL 类型枚举返回字节数。
+	/// @param type GL 类型枚举（如 GL_FLOAT）
+	/// @return 单个分量占用的字节数
 	static unsigned int GetSizeofType(unsigned int type)  //注意不能直接sizeof(GL_FLOAT)是因为GL_FLOAT 等是 OpenGL 枚举常量，不是 C++ 类型
 	{
 		switch (type)
@@ -24,12 +30,14 @@ struct VertexBufferElement
 	}
 };
 
+/// @brief 顶点缓冲布局：描述“一个顶点由哪些属性组成、各属性什么类型/多少个”。
 class VertexBufferLayout
 {
 private:
-	std::vector<VertexBufferElement> m_Elements;
-	unsigned int m_Stride; //步长，即相邻两个顶点之间相隔多少字节
+	std::vector<VertexBufferElement> m_Elements;  ///< 各属性描述列表
+	unsigned int m_Stride;                        ///< 步长（相邻顶点的字节间隔）
 public:
+	/// @brief 构造空布局，步长为 0。
 	VertexBufferLayout() : m_Stride(0) {}
 
 	// 用 if constexpr 分派到具体类型。

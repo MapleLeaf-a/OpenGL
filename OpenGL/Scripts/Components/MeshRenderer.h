@@ -1,3 +1,6 @@
+/// @file MeshRenderer.h
+/// @brief 网格渲染组件：组合 Mesh + Material，负责一次 DrawCall。
+
 #pragma once
 
 #include "Component.h"
@@ -8,18 +11,30 @@
 
 #include <memory>
 
+/// @brief 网格渲染组件：拿 Mesh 与 Material 完成一次绘制。
 class MeshRenderer : public Component
 {
 public:
+    /// @brief 构造
+    /// @param mesh 网格
+    /// @param material 材质
     MeshRenderer(std::shared_ptr<Mesh> mesh, std::shared_ptr<Material> material)
         : m_Mesh(mesh), m_Material(material) {}
 
+    /// @brief 替换网格
     void SetMesh(std::shared_ptr<Mesh> mesh) { m_Mesh = mesh; }
+    /// @brief 替换材质
     void SetMaterial(std::shared_ptr<Material> material) { m_Material = material; }
 
+    /// @brief 获取网格
     std::shared_ptr<Mesh> GetMesh() const { return m_Mesh; }
+    /// @brief 获取材质
     std::shared_ptr<Material> GetMaterial() const { return m_Material; }
 
+    /// @brief 渲染本组件
+    /// @param shader 要使用的着色器
+    /// @param renderer 渲染器
+    /// @param enableMaterial 是否调用材质的 Apply（阴影 Pass 为 false）
     //参数含义：要使用的shader和renderer，是否启用材质
     void Render(Shader& shader, const Renderer& renderer, bool enableMaterial) const
     {
@@ -43,8 +58,10 @@ public:
     }
 
 
+    /// @brief 组件类型名
     const char* GetTypeName() const override { return "MeshRenderer"; } 
 
+    /// @brief 在 Inspector 中显示网格信息并转交材质的绘制
     void DrawInspectorGUI() override
     {
         //网格信息(只读)
@@ -71,6 +88,6 @@ public:
     }
     
 private:
-    std::shared_ptr<Mesh> m_Mesh;
-    std::shared_ptr<Material> m_Material;
+    std::shared_ptr<Mesh> m_Mesh;       ///< 网格（可与其他物体共享）
+    std::shared_ptr<Material> m_Material; ///< 材质（可与其他物体共享）
 };

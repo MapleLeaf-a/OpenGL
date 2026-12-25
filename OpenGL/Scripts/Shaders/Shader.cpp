@@ -1,3 +1,6 @@
+/// @file Shader.cpp
+/// @brief Shader 的实现。
+
 #include <GL/glew.h> //最先include
 
 #include "Shader.h"
@@ -8,6 +11,7 @@
 
 #include "Renderer.h"
 
+/// @brief 读取两份着色器源码并链接成 program。
 Shader::Shader(const std::string& vertFilePath, const std::string& fragFilePath)
 {
     std::string vert = ParseShader(vertFilePath);
@@ -16,14 +20,17 @@ Shader::Shader(const std::string& vertFilePath, const std::string& fragFilePath)
     m_ProgramID = CreateShader(vert, frag);
 }
 
+/// @brief 析构： program 由 ShaderBase 统一释放。
 Shader::~Shader()
 { } //基类会释放，此处不应再glDeleteProgram
 
+/// @brief 解绑当前着色器程序。
 void Shader::Unbind() const
 {
     GLCall(glUseProgram(0));
 }
 
+/// @brief 创建 program，附加 VS/FS 并链接、验证。
 unsigned int Shader::CreateShader(const std::string& vertexShader, const std::string& fragmentShader)
 {
     unsigned int program = glCreateProgram(); //创建着色器程序对象的函数。它本身不执行着色器代码，而是创建一个"容器"，用来链接和管理多个着色器（顶点着色器、片段着色器等）

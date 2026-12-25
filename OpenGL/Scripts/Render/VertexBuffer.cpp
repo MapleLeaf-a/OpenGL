@@ -1,7 +1,11 @@
+/// @file VertexBuffer.cpp
+/// @brief VertexBuffer 的实现。
+
 #include "VertexBuffer.h"
 
 #include "Renderer.h"
 
+/// @brief 创建 VBO：glGenBuffers → glBindBuffer → glBufferData 上传数据。
 VertexBuffer::VertexBuffer(const void* data, unsigned int size)
 {
 	GLCall(glGenBuffers(1, &m_RendererID));
@@ -9,16 +13,19 @@ VertexBuffer::VertexBuffer(const void* data, unsigned int size)
 	GLCall(glBufferData(GL_ARRAY_BUFFER, size, data, GL_STATIC_DRAW));
 }
 
+/// @brief 销毁 VBO，释放显存。
 VertexBuffer::~VertexBuffer()
 {
 	GLCall(glDeleteBuffers(1, &m_RendererID));
 }
 
+/// @brief 绑定本 VBO。
 void VertexBuffer::Bind() const
 {
 	GLCall(glBindBuffer(GL_ARRAY_BUFFER, m_RendererID));
 }
 
+/// @brief 解绑当前 VBO。
 void VertexBuffer::Unbind() const
 {
 	GLCall(glBindBuffer(GL_ARRAY_BUFFER, 0)); //0意为解绑

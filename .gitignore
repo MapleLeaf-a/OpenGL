@@ -90,3 +90,6 @@ Dependencies/GLEW/lib/Release/Win32/
 # 必须在此处（Release/ 规则之后）重新包含，否则无法提交编译所需的 .lib
 !Dependencies/GLEW/lib/Release/
 !Dependencies/GLEW/lib/Release/x64/
+
+# Doxygen 生成的 HTML 文档（属于构建产物，由 `doxygen Doxyfile` 现场重新生成，不入库）
+docs/doxygen/

@@ -1,12 +1,19 @@
+/// @file LightUBO.h
+/// @brief 光源 UBO 封装：创建缓冲、绑定到 binding point 0、每帧上传数据。
+
 #pragma once
 
 #include <GL/glew.h>
 #include "LightData.h"
 #include "Renderer.h"
 
-class LightUBO  //UBO:Uniform Buffer Object —— 用于批量数据共享,当你有大量 Uniform 数据需要传递（比如多光源、骨骼动画矩阵），使用单个 glUniform 调用次数太多，效率低下。UBO 允许你像 VBO 一样批量上传。
+/// @brief 光源 Uniform Buffer Object 封装。
+/// @details UBO 用于批量数据共享：多光源等大量 uniform 数据用单个缓冲一次上传，
+///          避免大量 glUniform 调用。
+class LightUBO  //UBO:Uniform Buffer Object —— 用于批量数据共享,当你有大量 Uniform 数据需要传递（比如多光源、骨骼动画矩阵），使用单个 glUniform 调用次数太多，效率低下。 UBO 允许你像 VBO 一样批量上传。
 {
 public:
+    /// @brief 创建 UBO 并绑定到 binding point 0（对应 shader 中的 `binding = 0`）
     LightUBO()
     {
         //创建UBO
@@ -33,11 +40,14 @@ public:
         作用：把 UBO 绑定到一个"插槽"（binding point）上，Shader 通过这个插槽来读取数据*/
     }    
 
+    /// @brief 销毁 UBO
     ~LightUBO()
     {
         GLCall(glDeleteBuffers(1, &m_RendererID));
     }
 
+    /// @brief 将本帧光源列表上传到 GPU（超过 MAXLIGHTS 会被截断）
+    /// @param lights 光源数据列表
     void Update(const std::vector<LightData>& lights)
     {
         LightDataBuffer buffer {};
@@ -65,5 +75,5 @@ public:
     }
 
 private:
-    unsigned int m_RendererID;
+    unsigned int m_RendererID;   ///< UBO 对象 ID
 };

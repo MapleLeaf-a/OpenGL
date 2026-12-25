@@ -1,3 +1,6 @@
+/// @file Model.cpp
+/// @brief Model 实现：Assimp 导导入、节点递归、网格 / 材质转换。
+
 #include "Model.h"
 #include "BlinnPhongMaterial.h"
 
@@ -6,6 +9,9 @@
 
 class Texture; //前向声明,因为Material中include过Texture
 
+/// @brief 读取模型文件，填充 m_Name / m_ModelDirectory / m_Materials / m_Meshes
+/// @param filePath 模型文件路径
+/// @return 加载成功返回 true
 bool Model::Load(const std::string &filePath)
 {
     Assimp::Importer importer;
@@ -56,6 +62,9 @@ bool Model::Load(const std::string &filePath)
     return true;
 }
 
+/// @brief 递归遍历 Assimp 节点树，把每个节点的网格加入 m_Meshes
+/// @param node 当前节点
+/// @param scene 整个 Assimp 场景
 //处理节点
 void Model::ProcessNode(aiNode* node, const aiScene* scene)
 {
@@ -82,6 +91,10 @@ void Model::ProcessNode(aiNode* node, const aiScene* scene)
     }
 }
 
+/// @brief 将 aiMesh 转为 Vertex 数组 + 索引数组并构造 Mesh
+/// @param mesh Assimp 网格
+/// @param scene Assimp 场景（未使用）
+/// @return 填入 name 与 mesh 的 ModelMesh（material 由调用方填）
 //处理网格
 ModelMesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene)
 { //mesh 是真正的几何数据，包含顶点、索引、法线、UV 等
@@ -131,6 +144,10 @@ ModelMesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene)
     return result;
 }
 
+/// @brief 将 aiMaterial 转为项目自制的 Material（目前为 BlinnPhongMaterial）
+/// @param aiMat Assimp 材质
+/// @param scene Assimp 场景
+/// @return 材质对象
 //处理材质
 std::shared_ptr<Material> Model::ProcessMaterial(aiMaterial* aiMat, const aiScene* scene)
 {

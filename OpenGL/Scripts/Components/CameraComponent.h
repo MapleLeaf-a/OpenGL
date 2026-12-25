@@ -1,14 +1,23 @@
+/// @file CameraComponent.h
+/// @brief 相机组件：提供视图矩阵与投影矩阵（透视 / 正交），并支持 Inspector 编辑。
+
 #pragma once 
 
 #include "Component.h"
 
 #include "imgui/imgui.h"
 
+/// @brief 相机组件：根据所属 Transform 的世界变换生成视图 / 投影矩阵。
 class CameraComponent : public Component
 {
 public:
     CameraComponent() = default;
 
+    /// @brief 设置透视投影参数（同时置脏投影矩阵）
+    /// @param fovDegrees 垂直视场角（度）
+    /// @param aspectRatio 宽高比
+    /// @param nearPlane 近平面
+    /// @param farPlane 远平面
     //透视投影参数设置
     void SetPerspective(float fovDegrees, float aspectRatio, float nearPlane, float farPlane) {
         m_Fov = fovDegrees;
@@ -18,6 +27,7 @@ public:
         m_IsPerspective = true;
         m_ProjDirty = true;
     }
+    /// @brief 设置正交投影参数（同时置脏投影矩阵）
     //正交投影参数设置
     void SetOrthographic(float left, float right, float bottom, float top, float nearPlane, float farPlane) {
         m_Left = left;
@@ -30,6 +40,7 @@ public:
         m_ProjDirty = true;
     }
 
+    /// @brief 获取视图矩阵（由所属 Transform 的世界位置 / 朝向构造）
     glm::mat4 GetViewMatrix() const 
     {
         Transform* transform = GetTransform();
@@ -42,6 +53,7 @@ public:
         return glm::lookAt(pos, pos + forward, up);
     }
 
+    /// @brief 获取投影矩阵（徽标记置位时重建）
     glm::mat4 GetProjectionMatrix()
     {
         if (m_ProjDirty)
@@ -52,14 +64,17 @@ public:
         return m_ProjectionMatrix;
     }
 
+    /// @brief 获取视图-投影矩阵（Proj * View）
     glm::mat4 GetViewProjectionMatrix()
     {
         return GetProjectionMatrix() * GetViewMatrix();
     }
 
 
+    /// @brief 组件类型名（用于 Inspector 折叠标题）
     const char* GetTypeName() const override { return "Camera"; } 
 
+    /// @brief 在 Inspector 中绘制相机参数（投影方式 / FOV / Near-Far 等）
     void DrawInspectorGUI() override
     {
         //投影方式切换
@@ -95,15 +110,18 @@ public:
         if (ImGui::DragFloat("Far",  &m_FarPlane,  0.1f,  m_NearPlane, 10000.0f, "%.1f")) m_ProjDirty = true;
     }
 
+    /// @brief 设置宽高比（由 Scene 面板尺寸驱动）
     void SetAspectRatio(float aspect)
     {
         if (aspect <= 0.0f) return;
         m_AspectRatio = aspect;
         m_ProjDirty = true;
     }
+    /// @brief 获取当前宽高比
     float GetAspectRatio() const { return m_AspectRatio; }
 
 private:
+    /// @brief 根据当前参数重建投影矩阵
     void UpdateProjectionMatrix()
     {
         if (m_IsPerspective)

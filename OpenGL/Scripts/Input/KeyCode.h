@@ -1,5 +1,9 @@
+/// @file KeyCode.h
+/// @brief 键盘 / 鼠标按键枚举（映射 GLFW 常量）。
+
 #include <GLFW/glfw3.h>
 
+/// @brief 键盘按键（值直接取 GLFW_KEY_*）
 enum class KeyCode : int //cpp11写法，强类型枚举，限定了枚举的作用域，避免了命名冲突，:int指定了枚举的底层类型为int
 {
     A = GLFW_KEY_A,
@@ -33,6 +37,7 @@ enum class KeyCode : int //cpp11写法，强类型枚举，限定了枚举的作
     Shift = GLFW_KEY_LEFT_SHIFT,
 };
 
+/// @brief 鼠标按键（值直接取 GLFW_MOUSE_BUTTON_*）
 enum class MouseButton : int
 {
     Left = GLFW_MOUSE_BUTTON_LEFT,

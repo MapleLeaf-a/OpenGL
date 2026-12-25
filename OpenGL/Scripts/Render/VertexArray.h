@@ -11,6 +11,9 @@ Vertex Array Object（顶点数组对象，简称 VAO） 是一个 OpenGL 容器
 	顶点属性格式	数据类型、归一化、步长、偏移量
 */
 
+/// @file VertexArray.h
+/// @brief 顶点数组对象（VAO）的封装。
+
 #pragma once
 
 #include "VertexBuffer.h"
@@ -18,16 +21,24 @@ Vertex Array Object（顶点数组对象，简称 VAO） 是一个 OpenGL 容器
 
 class VertexBufferLayout; //采用前向声明
 
+/// @brief 封装 VAO，保存顶点属性配置与索引缓冲绑定状态。
 class VertexArray
 {
 private:
-	unsigned int m_RendererID;
+	unsigned int m_RendererID;   ///< OpenGL VAO 句柄
 public:
+	/// @brief 创建一个 VAO 对象。
 	VertexArray();
+	/// @brief 销毁 VAO。
 	~VertexArray();
 
+	/// @brief 把顶点缓冲按照给定布局注册到本 VAO 的顶点属性上
+	/// @param vb 顶点缓冲
+	/// @param layout 顶点布局描述
 	void AddBuffer(const VertexBuffer& vb, const VertexBufferLayout& layout);
 	
+	/// @brief 绑定本 VAO。
 	void Bind() const;
+	/// @brief 解绑当前 VAO。
 	void Unbind() const;
 };

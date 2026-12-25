@@ -1,3 +1,6 @@
+/// @file EditorPanel.h
+/// @brief ImGui 编辑器面板集合（Hierarchy / Inspector / Stats / SSAO Debug）。
+
 #pragma once
 
 #include "imgui/imgui.h"
@@ -6,16 +9,22 @@
 #include "GameObject.h"
 #include "SSAO.h"
 
+/// @brief 编辑器面板绘制函数集合（header-only inline）
 namespace EditorPanel
 {
+    /// @brief 当前选中的 GameObject（Inspector 显示目标）
     //选中的GO
     inline GameObject* selectedGO = nullptr; //cpp17 inline变量:header-only被多处include也只有一个实例。在 C++17 之前，如果你在头文件中定义一个全局变量（非 const 或 constexpr），当这个头文件被多个源文件包含时，链接器会报“多重定义”错误
 
+    /// @brief 是否显示 SSAO Debug 面板
     //是否显示SSAO的Debug面板
     inline bool showSSAODebugPanel = true;
 
+    /// @brief 递归绘制一个树节点（前向声明，供 DrawHierarchy 调用）
     inline void DrawNode(Scene& scene, GameObject* go); //前向声明给DrawHierarchy调用
     
+    /// @brief 绘制 Hierarchy 面板（场景树），并处理选中 / 右键删除
+    /// @param scene 当前场景
     //在面板上绘制所有GO&处理面板点击
     inline void DrawHierarchy(Scene& scene)
     {
@@ -40,6 +49,9 @@ namespace EditorPanel
         ImGui::End();
     }
 
+    /// @brief 递归地绘制一个 GameObject 及其子物体
+    /// @param scene 当前场景
+    /// @param go 要绘制的节点
     //递归地绘制子物体
     inline void DrawNode(Scene& scene, GameObject* go)
     {
@@ -87,6 +99,8 @@ namespace EditorPanel
         ImGui::PopID();
     }
 
+    /// @brief 绘制 Transform 的三个编辑控件（位置 / 旋转 / 缩放）
+    /// @param t 目标 Transform
     //绘制Transform组件
     inline void DrawTransform(Transform& t)
     {
@@ -99,6 +113,8 @@ namespace EditorPanel
     }
 
 
+    /// @brief 绘制 Inspector 面板（名称 + Transform + 各组件自绘制）
+    /// @param scene 当前场景
     //绘制Inspector
     inline void DrawInspector(const Scene& scene)
     {
@@ -141,6 +157,8 @@ namespace EditorPanel
     }
 
     
+    /// @brief 绘制 Stats 面板（帧时间 / FPS / MeshRenderer 数量）
+    /// @param scene 当前场景
     //绘制帧率
     inline void DrawStats(const Scene& scene)
     {
@@ -150,6 +168,8 @@ namespace EditorPanel
         ImGui::End();
     }
 
+    /// @brief 绘制 SSAO 调试面板（参数调节 + AO/合成 切换）
+    /// @param ssao SSAO 实例
     //绘制ssaoDebugPanel
     inline void DrawSSAODebugPanel(SSAO& ssao)
     {

@@ -1,3 +1,6 @@
+/// @file ShaderBase.cpp
+/// @brief ShaderBase 的实现。
+
 #include <GL/glew.h> //最先include
 
 #include "ShaderBase.h"
@@ -8,40 +11,48 @@
 
 #include "Renderer.h"
 
+/// @brief 构造：程序 ID 初始化为 0。
 ShaderBase::ShaderBase()
     : m_ProgramID(0) {   }
 
+/// @brief 析构：删除 program。
 ShaderBase::~ShaderBase()
 {
     GLCall(glDeleteProgram(m_ProgramID));
 }
 
+/// @brief 绑定着色器程序。
 //绑定Shader，告诉GPU接下来要用哪个shader
 void ShaderBase::Bind() const
 {
     GLCall(glUseProgram(m_ProgramID));
 }
 
+/// @brief 设置 int uniform变量
 void ShaderBase::SetUniform1i(const std::string& name, int value)
 {
     GLCall(glUniform1i(GetUniformLocation(name), value));
 }
 
+/// @brief 设置 float uniform变量
 void ShaderBase::SetUniform1f(const std::string& name, float value)
 {
     GLCall(glUniform1f(GetUniformLocation(name), value));
 }
 
+/// @brief 设置 vec4 uniform变量
 void ShaderBase::SetUniform4f(const std::string& name, float v0, float v1, float v2, float v3)
 {
     GLCall(glUniform4f(GetUniformLocation(name), v0, v1, v2, v3)); /* 设置对应的统一变量 */
 }
 
+/// @brief 设置 vec3 uniform变量
 void ShaderBase::SetUniform3f(const std::string &name, const glm::vec3 &vec)
 {
     GLCall(glUniform3f(GetUniformLocation(name), vec.x, vec.y, vec.z));
 }
 
+/// @brief 设置 mat4 uniform变量（列主序）。
 void ShaderBase::SetUniformMat4f(const std::string& name, const glm::mat4& matrix)
 {
     GLCall(glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, &matrix[0][0]));
@@ -54,6 +65,7 @@ void ShaderBase::SetUniformMat4f(const std::string& name, const glm::mat4& matri
     */  
 }
 
+/// @brief 读取着色器文件的全部内容。
 std::string ShaderBase::ParseShader(const std::string& filePath)
 {
     std::ifstream stream(filePath);
@@ -65,6 +77,7 @@ std::string ShaderBase::ParseShader(const std::string& filePath)
     return ss.str();
 }
 
+/// @brief 创建并编译一个着色器对象；失败时打印日志并返回 0。
 unsigned int ShaderBase::CompileShader(unsigned int type, const std::string& source)
 {
     unsigned int id = glCreateShader(type); //创建着色器对象.参数shaderType:指定要创建的着色器类型.返回值:无符号整数,作为新创建的着色器对象的唯一标识符(ID)
@@ -92,6 +105,7 @@ unsigned int ShaderBase::CompileShader(unsigned int type, const std::string& sou
     return id;
 }
 
+/// @brief 查询 uniform location，带缓存。
 int ShaderBase::GetUniformLocation(const std::string& name) const
 {
     if (m_UniformlocationCache.count(name))

@@ -1,12 +1,14 @@
+/// @file Renderer.cpp
+/// @brief Renderer 与 GLCall 调试宏的实现。
+
 #include "Renderer.h"
 #include <iostream>
 
 #include "MeshRenderer.h"
 #include "Scene.h"
 
-/// <summary>
-/// 清空错误队列
-/// </summary>
+/// @brief 清空 OpenGL 错误队列。
+/// @details OpenGL 错误是异步上报的，需循环 glGetError 直到无错误。
 void GLClearError()
 {
     while (glGetError() != GL_NO_ERROR);
@@ -16,9 +18,8 @@ void GLClearError()
     如果有多个错误，需要多次调用才能清空队列*/
 }
 
-/// <summary>
-/// 打印错误
-/// </summary>
+/// @brief 打印错误。
+/// @return 无错误返回 true，有错误打印后返回 false
 bool GLPrintError(const char* function, const char* file, int line)
 {
     while (GLenum error = glGetError())
@@ -30,6 +31,7 @@ bool GLPrintError(const char* function, const char* file, int line)
 }
 
 
+/// @brief 构造：创建供 gizmo 图标使用的四边形网格（±0.5）。
 Renderer::Renderer()
 {
     m_GizmoQuadMesh = Mesh::CreatePlane_XY(1.0f);
@@ -39,12 +41,14 @@ Renderer::~Renderer()
 {
 }
 
+/// @brief 清除颜色 + 深度缓冲。
 void Renderer::Clear() const
 {
     //同时清除颜色缓冲和深度缓冲:若不清理深度,上一帧的深度值会残留,导致新帧遮挡关系错乱
     GLCall(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
 }
 
+/// @brief 一次 DrawCall：绑定 VAO/着色器并 glDrawElements。
 //DrawCall
 void Renderer::Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& shader) const
 {
@@ -54,7 +58,7 @@ void Renderer::Draw(const VertexArray& va, const IndexBuffer& ib, const Shader& 
     GLCall(glDrawElements(GL_TRIANGLES, ib.GetCount(), GL_UNSIGNED_INT, nullptr));
 }
 
-
+/// @brief 遍历场景中所有 MeshRenderer 并逐个渲染。
 void Renderer::RenderAllMeshRenderers(const Scene& scene, Shader& shader,  bool enableMaterial) const
 {
     std::vector<MeshRenderer*> meshRenderers = scene.GetMeshRenderers();
@@ -64,6 +68,7 @@ void Renderer::RenderAllMeshRenderers(const Scene& scene, Shader& shader,  bool 
     }
 }
 
+/// @brief 收集所有光源并一次上传到 UBO。
 void Renderer::RenderAllLights(const Scene& scene, LightUBO& lightUBO) const
 {
     std::vector<LightComponent*> m_Lights = scene.GetLights();
@@ -80,6 +85,7 @@ void Renderer::RenderAllLights(const Scene& scene, LightUBO& lightUBO) const
     lightUBO.Update(lights);
 }
 
+/// @brief 绘制光源图标（Billboard），传入的光源图标纹理二选一即可。
 void Renderer::RenderLightGizmos(const Scene& scene, CameraComponent* camera, Shader& gizmoShader, const Texture* pointLightIconTexture, const Texture* dirLightIconTexture)
 {
     std::vector<LightComponent*> m_Lights = scene.GetLights();
@@ -156,6 +162,7 @@ void Renderer::RenderLightGizmos(const Scene& scene, CameraComponent* camera, Sh
     glDisable(GL_BLEND);
 }
 
+/// @brief 阴影深度 Pass：从光源视角把场景深度渲染到 ShadowMap。
 void Renderer::RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap& shadowMap, Shader& shadowShader)
 {
     LightComponent* lightComp;
@@ -178,6 +185,7 @@ void Renderer::RenderShadowPass(const Scene& scene, GameObject* light, ShadowMap
     shadowMap.UnbindForWriting();
 }
 
+/// @brief SSAO Pass（Compute Shader）：从深度图算 AO 写入 AO 纹理。
 void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader& ssaoShader, CameraComponent& camera)
 {
     const int width = sceneFBO.GetWidth();
@@ -217,6 +225,7 @@ void Renderer::RenderSSAOPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeSh
                     GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 }
 
+/// @brief SSAO 模糊 + 合成 Pass（Compute Shader）：模糊 AO 并乘到场景颜色上。
 void Renderer::RenderSSAOBlurPass(const FrameBuffer& sceneFBO, SSAO& ssao, ComputeShader &ssaoBlurShader)
 {
     const int width = sceneFBO.GetWidth();

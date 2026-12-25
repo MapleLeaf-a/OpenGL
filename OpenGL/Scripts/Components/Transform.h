@@ -1,3 +1,6 @@
+/// @file Transform.h
+/// @brief 变换组件：位置 / 四元数旋转（ZXY 欧拉编辑层）/ 缩放，含父子层级。
+
 #pragma once
 
 #include "glm/glm.hpp"
@@ -6,9 +9,12 @@
 
 class GameObject;
 
+/// @brief 变换：本地 TRS + 父子层级，世界矩阵按需缓存（脏标记向下传播）。
 class Transform
 {
 public:
+	/// @brief 构造：单位位置/旋转/缩放
+	/// @param owner 所属 GameObject
 	Transform(GameObject* owner) : m_LocalPosition(0.0f),
 	 m_LocalRotation(glm::quat(1.0f, 0.0f, 0.0f, 0.0f)),
 	 m_LocalScale(1.0f), m_Parent(nullptr), m_Dirty(true), m_Owner(owner) { UpdateModelMatrix(); }
@@ -24,6 +30,8 @@ public:
 		UpdateModelMatrix();
 	}
 
+	/// @brief 父子层级
+	/// @param parent 新父节点（nullptr 表示自己成为根父物体）
 	//父子层级
 	void SetParent(Transform* parent)
 	{
@@ -41,21 +49,27 @@ public:
 
 		SetDirty();
 	}
+	/// @brief 获取父节点（可能为 nullptr）
 	Transform* GetParent() const { return m_Parent; }
-    const std::vector<Transform*>& GetChildren() const { return m_Children; }
+	/// @brief 获取子节点列表
+	const std::vector<Transform*>& GetChildren() const { return m_Children; }
 
-	//设置和获取所属的GameObject
+	/// @brief 设置所属 GameObject
 	void SetOwner(GameObject* owner) { m_Owner = owner; }
+	/// @brief 获取所属 GameObject
 	GameObject* GetOwner() const { return m_Owner; }
 
-	//设置位置
+	/// @brief 设置本地位置
 	void SetPosition(const glm::vec3& pos)
 	{
 		m_LocalPosition = pos;
 		SetDirty();
 	}
+	/// @brief 获取本地位置
 	const glm::vec3& GetPosition() const { return m_LocalPosition; }
 
+	/// @brief 用欧拉角（度）设置旋转，旋转序与 Unity 一致为 ZXY
+	/// @note X = ±90° 时存在万向锁（欧拉角表示的固有奇点）
 	//用欧拉角设置旋转，旋转序同Unity一致(ZXY)，当X为90°时会不可避免地出现万向锁问题
 	void SetRotation(const glm::vec3& eulerDegrees)
 	{
@@ -69,7 +83,7 @@ public:
 		m_EulerHintValid = true;           
 		m_HasEulerHint   = true; 
 	}
-	//直接设置旋转
+	/// @brief 直接设置旋转（四元数）
 	void SetRotation(const glm::quat& quat)
 	{
 		m_LocalRotation = quat;
@@ -77,7 +91,7 @@ public:
 
 		m_EulerHintValid = false;
 	}
-	//获取欧拉角
+	/// @brief 获取欧拉角（度，ZXY），带 Euler Hint 缓存以避免跳变
 	glm::vec3 GetEulerAngles() const //因为是临时局部变量不能返回引用,只能拷贝
 	{
 		if (!m_EulerHintValid)
@@ -88,15 +102,17 @@ public:
 		return m_EulerHint;
 	}
 
+	/// @brief 设置缩放
 	//设置Scale
 	void SetScale(const glm::vec3& scale) 
 	{
 		m_LocalScale = scale;
 		SetDirty(); 
 	}
+	/// @brief 获取缩放
 	const glm::vec3& GetScale() const { return m_LocalScale; }
 
-	//获取世界坐标
+	/// @brief 获取世界坐标（由世界矩阵取平移列）
 	glm::vec3 GetWorldPosition() const
     {
         glm::mat4 world = GetModelMatrix();
@@ -104,8 +120,7 @@ public:
     }
 
 
-
-	//获取本地坐标系的前方(看向-z方向)
+	/// @brief 获取本地坐标系前方(看向-z方向)
 	glm::vec3 GetForward() const
 	{
 		return m_LocalRotation * glm::vec3(0, 0, -1);
@@ -124,6 +139,7 @@ public:
 		return m_LocalRotation * glm::vec3(0, 1, 0);
 	}
 
+	/// @brief 获取世界坐标系下的前方（含父节点变换）
 	//获取世界坐标系下的前方(考虑完整的父子层级,会累计父物体的变换)
 	glm::vec3 GetWorldForward() const
     {
@@ -131,6 +147,7 @@ public:
         return glm::normalize(glm::vec3(world * glm::vec4(0, 0, -1, 0)));
     }
 
+	/// @brief 获取世界坐标系下的右方
 	//获取世界坐标系下的右方
     glm::vec3 GetWorldRight() const
     {
@@ -138,6 +155,7 @@ public:
         return glm::normalize(glm::vec3(world * glm::vec4(1, 0, 0, 0)));
     }
 
+	/// @brief 获取世界坐标系下的上方
 	//获取世界坐标系下的上方
     glm::vec3 GetWorldUp() const
     {
@@ -145,7 +163,7 @@ public:
         return glm::normalize(glm::vec3(world * glm::vec4(0, 1, 0, 0)));
     }
 
-	//获取世界坐标系下的Model矩阵
+	/// @brief 获取世界坐标系下的Model矩阵
 	const glm::mat4& GetModelMatrix() const
 	{
         if (m_Dirty)
@@ -154,8 +172,7 @@ public:
         }
         return m_WorldMatrix;
     }
-
-	//用四元数旋转
+	/// @brief 用四元数左乘旋转（沿世界坐标系作用）
 	void Rotate(const glm::quat& quat)
 	{
 		m_LocalRotation = quat * m_LocalRotation; //左乘,沿世界坐标系作用旋转
@@ -163,6 +180,7 @@ public:
 
 		m_EulerHintValid = false;
 	}
+	/// @brief 绕指定轴旋转（轴角，度）
 	//用轴角旋转
 	void Rotate(const glm::vec3& axis, float angleDegrees)
 	{
@@ -173,9 +191,10 @@ public:
 		m_EulerHintValid = false;
 	}
 
-	//获取矩阵是否需要更新的标志
+	/// @brief 获取矩阵是否需要更新的标志
 	bool GetDirty() { return m_Dirty; }
 
+	/// @brief 获取本地 TRS 矩阵（T * R * S）
 	//获取局部矩阵
 	glm::mat4 GetLocalMatrix() const
 	{
@@ -185,13 +204,15 @@ public:
 		return translation * rotation * scale;
 	}
 
+	/// @brief 平移本地位置
 	void Translate(const glm::vec3& translation)
 	{
 		m_LocalPosition += translation;
 		SetDirty();
 	}
-
-	//让Transform朝向目标位置
+	/// @brief 让本 Transform 朝向目标位置
+	/// @param worldTarget 目标（取其世界坐标）
+	/// @param worldUp 世界上方向
 	void LookAt(const Transform& worldTarget, const glm::vec3& worldUp = glm::vec3(0, 1, 0))
 	{
         glm::vec3 lookDir = glm::normalize(worldTarget.GetWorldPosition() - this->GetWorldPosition());
@@ -204,22 +225,23 @@ public:
 	}
 
 private:
-    mutable	glm::mat4 m_WorldMatrix; //世界矩阵
+    mutable	glm::mat4 m_WorldMatrix; ///< 世界矩阵
 	//本地坐标系(未考虑父物体)
-	glm::quat m_LocalRotation;   //四元数存储旋转,计算量更小且避免万向锁
-	glm::vec3 m_LocalPosition;  
-	glm::vec3 m_LocalScale;
+	glm::quat m_LocalRotation;   ///< 四元数旋转
+	glm::vec3 m_LocalPosition;   ///< 本地位置
+	glm::vec3 m_LocalScale;      ///< 本地缩放
 
-	Transform* m_Parent = nullptr; //父物体指针
-	std::vector<Transform*> m_Children; //子物体指针列表
-	GameObject* m_Owner; //拥有这个Transform的GO
+	Transform* m_Parent = nullptr;     ///< 父物体指针
+	std::vector<Transform*> m_Children; ///< 子物体指针列表
+	GameObject* m_Owner;               ///< 拥有这个Transform的GO
 	
-	mutable bool m_Dirty;
+	mutable bool m_Dirty;              ///< 世界矩阵脏标记
 
-	mutable glm::vec3 m_EulerHint{0.0f}; 
-	mutable bool m_EulerHintValid = false;
-	mutable bool m_HasEulerHint = false; 
+	mutable glm::vec3 m_EulerHint{0.0f};   ///< 上一次的欧拉角缓存（Euler Hint）
+	mutable bool m_EulerHintValid = false;  ///< 缓存是否有效
+	mutable bool m_HasEulerHint = false;    ///< 是否已存在有效 hint（用于选最近解）
 
+	/// @brief 根据本地 TRS + 父矩阵重建世界矩阵，并清除脏标记
 	void UpdateModelMatrix() const
 	{
 		glm::mat4 local = GetLocalMatrix();
@@ -236,6 +258,7 @@ private:
         m_Dirty = false;
     }
 
+	/// @brief 递归将本节点及其所有子节点标脏（遇到已脏则剪枝）
 	//从父开始递归地设置所有子为脏
 	void SetDirty()
 	{
@@ -248,11 +271,13 @@ private:
 		}
 	}
 
+	/// @brief 把 child 加入子列表（仅 SetParent 使用）
 	void AttachChild(Transform* child)
     {
         if (!child || child == this) return;
         m_Children.push_back(child);
     }
+	/// @brief 从子列表中移除 child（仅 SetParent 使用）
 	void DetachChild(Transform* child) 
     {
         auto it = std::find(m_Children.begin(), m_Children.end(), child);
@@ -262,13 +287,13 @@ private:
 		}
     }
 
-
-	//将v±(n * 360°)归约到离ref最近的角度
+	/// @brief 将v±(n * 360°)归约到离ref最近的角度
 	static inline float ToNearestDegree(float v, float ref)
 	{
 		return v + 360.0f * glm::round((ref - v) / 360.0f);
 	}
 
+	/// @brief 从四元数反解欧拉角，并选取离上次 hint 最近的一组等价解
 	//计算最近的欧拉角Hint
 	glm::vec3 ComputeEulerNearestHint() const
 	{
