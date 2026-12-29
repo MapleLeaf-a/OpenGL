@@ -1,10 +1,12 @@
 # OpenGL 手动搭建渲染引擎
 
-一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载、Shadow Mapping（3×3 PCF），以及基于 ImGui **Docking** 的编辑器界面（Hierarchy / Inspector / Scene 视图 / Stats / SSAO）。后处理 Pass 使用 **Compute Shader**（需 OpenGL 4.3+）实现。
+一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载、Shadow Mapping（3×3 PCF），以及基于 ImGui **Docking** 的编辑器界面（Hierarchy / Inspector / Scene 视图 / Stats / 后处理调试面板）。后处理 Pass（SSAO、SSDO 及其模糊 + 合成）使用 **Compute Shader**（需 OpenGL 4.3+）实现。
 
 ![运行示例](./ReadmeImages/Result.png "运行示例")
 ![运行示例](./ReadmeImages/SSAO.png "SSAO效果示例")
 (SSAO详见docs/关于SSAO/关于SSAO.md)
+![SSDO运行实例](./ReadmeImages/SSDO.png "SSDO效果示例")
+(SSDO详见docs/关于SSDO/关于SSDO.md)
 
 ---
 
@@ -30,8 +32,8 @@
   - **Inspector**：物体改名、Transform（位置 / 欧拉角 / 缩放）编辑；各 Component 通过虚函数 `DrawInspectorGUI()` 自绘制参数
   - **Scene 视图**：场景先渲染到离屏 `FrameBuffer`，再用 `ImGui::Image` 显示到面板；面板缩放时同步 `glViewport`、FBO `Resize` 与相机宽高比
   - **Stats**：FPS / 每帧耗时 / MeshRenderer 数量
-  - **SSAO及调试面板**：实时调节采样半径 / 深度偏移，并切换调试视图（Normal / AO / 原场景 / 原场景 + AO）
-  - stats菜单控制面板显隐，关闭后可从菜单重新打开
+  - **后处理调试面板**：SSAO / SSDO 各自可调采样半径 / 深度偏移 / 采样数 / 模糊半径，并统一切换 6 种调试视图（法线 / SSAO 贴图 / 原场景 / 原场景 + SSAO / SSDO 贴图 / 原场景 + SSDO）
+  - stats 菜单里的按钮后处理调试控制面板显隐，关闭后可从 Stats 面板重新打开
 - 6. **调试友好**
   - `GLCall` / `GLClearError` / `GLPrintError` + `ASSERT` 宏，OpenGL 错误自动定位到文件与行号并触发断点
 - 7. **纯手写资源管线**：`VertexBuffer` / `IndexBuffer` / `VertexArray` / `Shader` / `Texture` 封装
@@ -46,6 +48,12 @@
   - **盒式模糊 Pass**（Compute Shader）：对 AO 纹理做 `(2r+1)²` 的盒状卷积，模糊后再乘到场景颜色上；`BlurRadius = 0` 时退化为恒等卷积，便于对比
   - 用 `u_DebugMode` 切换 Normal / AO / 原场景 / 原场景 + AO 四种调试视图
   - **性能取舍**：用采样数压噪不如用模糊压噪（实测见「核心要点」）
+- 12. **SSDO（屏幕空间定向遮蔽 —— 屏幕空间近似全局光照的最简实现）**
+  - 与 SSAO **共用同一套骨架**：反投影 → 邻居差分重建法线 → 构造 TBN → 半球采样 → `rangeCheck` / `bias`，只在采样循环里多累加一路 `indirect`
+  - **被遮挡的方向取色**：`sampleZ < sceneZ - bias` 说明采样点钻进了几何内部，而采样点紧贴在那个面的背面、两者在相机射线上几乎重合 → **该像素的颜色就是沿该方向射入的辐射度(Radiance)**，于是得到局部的**彩色溢色（color bleeding）**
+  - **两路结果打包进一张纹理**：`GL_RGBA16F` 的 `rgb = 间接光`、`a = AO`；模糊 Pass 一次盒式卷积同时平滑两个通道。这里必须用 `rgba16f` 而不是 `rgba8`（`layout` 的格式限定符要和 `glBindImageTexture` 传入的内部格式一致），所以 SSDO 的模糊着色器目前与 SSAO 的分开写
+  - **合成**：`scene * ao + indirect`（`u_DebugMode` 决定输出原始数据还是合成结果）
+  - —— 详见 `docs/关于SSDO/关于SSDO.md`
 
 ---
 
@@ -76,7 +84,7 @@ OpenGL(Manually)/
 ├── OpenGL.sln                     # VS 解决方案（Windows 直接打开用）
 ├── Doxyfile                       # Doxygen 配置（生成 API 文档）
 ├── Dependencies/                  # 第三方库（GLFW / GLEW / assimp 的头文件与 Windows 预编译 .lib）
-├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO 等）
+├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO / SSDO 等）
 │   └── doxygen/                   # Doxygen 生成的 HTML（本地生成，不入版本控制）
 ├── OpenGL/
 │   ├── OpenGL.sln / OpenGL.vcxproj # VS 工程文件
@@ -99,11 +107,15 @@ OpenGL(Manually)/
 │       │   ├── BlinnPhongShaders/  # 主渲染着色器（Blinn-Phong + 多光源 UBO + 阴影采样）
 │       │   ├── GizmoShaders/       # 光源图标（Billboard）着色器
 │       │   ├── ShadowShaders/      # 阴影深度 Pass 着色器
-│       │   └── PostProcessing/SSAOShaders/  # SSAO 与模糊的计算着色器（#version 430 core）
+│       │   └── PostProcessing/     # 后处理计算着色器（#version 430 core）
+│       │       ├── SSAOShaders/    # ssao_comp.shader / ssao_blur_comp.shader
+│       │       └── SSDOShaders/    # ssdo_comp.shader / ssdo_blur_comp.shader
 │       ├── PostProcessing/
-│       │   └── SSAO.h              # SSAO 资源（AO 纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       │   ├── PostProcessingDebugModeEnum.h # 后处理调试视图枚举（6 种）
+│       │   ├── SSAO.h              # SSAO 资源（AO 纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       │   └── SSDO.h              # SSDO 资源（RGBA16F：AO+间接光纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
 │       ├── EditorPanel/
-│       │   ├── EditorPanel.h       # Hierarchy / Inspector / Stats / SSAO 面板
+│       │   ├── EditorPanel.h       # Hierarchy / Inspector / Stats / 后处理调试面板
 │       │   └── DefaultDockLayout.h # DockSpace 默认布局预设（DockBuilder）
 │       ├── Components/             # 组件系统
 │       │   ├── Component.h / Component.cpp # 组件基类（生命周期钩子）
@@ -209,7 +221,7 @@ make -j$(nproc)
 
 1. 创建 2560×1600 窗口并初始化 OpenGL 4.x 上下文；
 2. 搭建场景：主相机 + 平面（Blinn-Phong）+ 通过 assimp 加载的 `KAZUHA.fbx` / `firefly.fbx` / `StarRail.obj` 模型 + 球和立方体 + 方向光 / 点光源；
-3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着用 Compute Shader 计算 SSAO、再经盒式模糊 Pass 合成到场景颜色，最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / SSAO 面板。
+3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着按 `EditorPanel::debugMode` 选择后处理分支 —— SSAO 走「计算 AO → 盒式模糊 + 合成 `scene * ao`」，SSDO 走「计算 AO + 间接光 → 盒式模糊 + 合成 `scene * ao + indirect`」—— 最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / 后处理调试面板。
 
 **编辑器面板**
 
@@ -219,7 +231,7 @@ make -j$(nproc)
 | Inspector | 选中物体的 Name、Transform，以及各 Component 的可编辑参数 |
 | Scene | 场景实时渲染结果（FBO 纹理），随面板大小自适应 |
 | Stats | FPS、每帧耗时、MeshRenderer 数量 |
-| SSAODebugPanel | 采样半径 / 深度偏移 / 采样数 / 模糊半径调节，以及 Normal / AO / 原场景 / 原场景+AO 视图切换（面板右上角可关闭，从 `Stats` 菜单重新打开） |
+| PastProcessingDebugPanel | 调试视图切换（法线 / SSAO / 原场景 / 原场景+SSAO / SSDO / 原场景+SSDO），以及 SSAO 与 SSDO 各自的半径 / 深度偏移 / 采样数 / 模糊半径调节；右上角可关闭，可从 `Stats` 里的按钮重新打开 |
 
 **相机操作**：按住鼠标右键进入自由视角（WASD 移动 + 鼠标转向），松开恢复。
 
@@ -259,7 +271,7 @@ graph TD
     Editor[EditorPanel 面板] --> Scene
     Editor --> Renderer
     Renderer --> FBO[FrameBuffer 离屏渲染]
-    Renderer --> SSAO[SSAO · Compute Shader]
+    Renderer --> SSAO[SSAO / SSDO · Compute Shader]
     SSAO --> FBO
     FBO --> Image[ImGui::Image 显示到 Scene 面板]
 
@@ -293,6 +305,11 @@ graph TD
   - **资源与职责分离**：`SSAO` 类只持有 AO / Blur 两张纹理与可调参数，所有 GL 调用（image 绑定 / dispatch / barrier）都在 `Renderer::RenderSSAOPass` 与 `RenderSSAOBlurPass` 里
   - **盒式模糊（性能关键）**：AO 是低频信号，「用采样数换噪声」不如「用模糊换噪声」。同场景实测：**1024 次采样 + 无模糊 ≈ 38 FPS**，**32 次采样 + 11×11 盒式模糊 ≈ 165 FPS**（已跑满垂直同步），两者观感几乎一致，**后者快约 5 倍**
   - **为什么必须 ping-pong**：模糊的输入是 AO 纹理、输出是另一张 `BlurFBO`。若读写同一张纹理，compute 分批调度会读到「已经被模糊过一遍」的值，表现为周期性横条 / 黑线（in-place blur 的经典陷阱）
+- **SSDO（在 SSAO 骨架上多累加一路间接光）**：
+  - **与 SSAO 的算法差别只有一处**：采样循环里多一个累加器 `indirect`，只在「被遮挡」那一支累加间接光
+  - **为什么取遮挡面的颜色**：`sampleZ < sceneZ` 表示采样点钻到了几何背后 → 沿 ω 方向被那个面挡住了；采样点与遮挡面在相机射线上几乎重合，所以该像素的颜色 ≈ 沿 ω 方向的入射辐射度 → color bleeding 的来源。反过来，若在「未遮挡」分支里读像素，读到的是相机射线上的第一个表面（通常就是自己），直接累加只会整体泛白，不会有彩溢效果(ColorBleeding)
+  - **打包与格式**：`rgb = 间接光`、`a = AO` 写进同一张 `GL_RGBA16F`，模糊 Pass 对整个 `vec4` 一起卷积；因为 `layout(rgba16f)` 的格式限定符必须与 `glBindImageTexture` 的内部格式匹配（normalized 与 float 是不同格式类），SSDO 的模糊着色器目前与 SSAO 的分开写
+  - **合成**：`scene * ao + indirect`（`indirect` 为 0 时正好退化成 SSAO 的 `scene * ao`）
 - **模型加载**：`Model` 递归处理 assimp 节点树，每个子网格生成一个 `GameObject` + `MeshRenderer`；贴图路径拼接模型目录解决相对路径 / 中文路径导致的加载失败
 
 ### 着色器
@@ -304,6 +321,8 @@ graph TD
 - **ShadowShaders / shadow_frag.shader**：阴影深度 Pass 片元着色器（深度已由硬件自动写入，无需额外输出）。
 - **PostProcessing/SSAOShaders / ssao_comp.shader**（`#version 430 core`）：SSAO 计算着色器。`layout(local_size_x=16, local_size_y=16)` 按像素派发，`layout(rgba8, binding=0) writeonly uniform image2D u_AOImage` 作为输出图像；内部完成反投影、法线重建、TBN 构造、半球采样、`rangeCheck` 与 `bias`，并由 `u_DebugMode` 切换输出（法线 / AO / 原场景 / 原场景+AO）。
 - **PostProcessing/SSAOShaders / ssao_blur_comp.shader**（`#version 430 core`）：AO 模糊 + 合成。对 `u_SSAO` 做 `(2*u_BlurRadius+1)²` 的盒状卷积（越界采样用 `clamp` 到边缘），再把结果乘到 `u_Color`（sceneFBO 颜色）上写入 `u_OutImage`；输入与输出分属两张纹理，避免读写别名。
+- **PostProcessing/SSDOShaders / ssdo_comp.shader**（`#version 430 core`）：SSDO 计算着色器，`layout(rgba16f, binding=0)` 输出。前半段（反投影 / 法线重建 / TBN / 半球采样 / `rangeCheck`）与 SSAO 完全一致；采样循环里额外维护 `indirect`，被遮挡时累加 `texture(u_Color, uv).rgb * NdotL * atten`，最后写 `vec4(indirectColor, ao)`（间接光在 RGB、AO 在 Alpha）。
+- **PostProcessing/SSDOShaders / ssdo_blur_comp.shader**（`#version 430 core`）：SSDO 模糊 + 合成。对 `u_SSDO` 的**整个 `vec4`** 做 `(2*u_BlurRadius+1)²` 盒式卷积（AO 与间接光一起平滑）；`u_DebugMode == 4` 输出模糊后的原始数据，`== 5` 输出 `scene * ao + indirect` 的合成结果。
 
 ---
 
@@ -339,7 +358,6 @@ start docs/doxygen/html/index.html # 用浏览器打开（Linux: xdg-open）
 - `.vscode/`（`tasks.json` / `launch.json` / `c_cpp_properties.json`）为**项目级共享配置，随仓库提交**。仓库 `.gitignore` 已用 `!.vscode/` 覆盖全局忽略。
 - **`docs/doxygen/`（Doxygen 生成的 HTML）不入版本控制**，由 `Doxyfile` 现场生成；文档源就是带 `///` 注释的源码本身。
 - 构建产物（`build/`、`OpenGL/build/`、`*.obj`、`*.exe`、`*.pdb` 等）与 VS 用户文件（`*.user`、`*.suo` 等）已忽略。
-- `Dependencies/` 下的二进制库（`lib` / `bin`）默认被忽略，克隆后需自行放置依赖或调整忽略规则。
 
 ---
 
@@ -353,6 +371,8 @@ start docs/doxygen/html/index.html # 用浏览器打开（Linux: xdg-open）
 - [ ] ImGuizmo 平移 / 旋转 / 缩放 Gizmo（旋转用轴角增量，绕开欧拉编辑的固有奇点）
 - [x] SSAO
   - [x] SSAO 的 Blur Pass（消除采样噪点）
+- [x] SSDO（最简版：被遮挡方向取色的 color bleeding）
+  - [x] SSDO 的 Blur + 合成 Pass（`scene * ao + indirect`）
 - [ ] RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
 - [ ] PBR 材质完善（`PBRMaterial.h` 已有基类）
