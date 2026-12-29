@@ -52,7 +52,7 @@ public:
     int   SampleCount = 16;     ///< 半球采样数量
     int   BlurRadius  = 2;      ///< 模糊半径（0 = 不模糊）
 
-    /// 调试模式："Normal"法线贴图, "SSAO"SSAO贴图, "Scene with SSAO off", "Scene with SSAO on"
+    /// 调试模式
     PostProcessingDebugModeEnum DebugMode = PostProcessingDebugModeEnum::Scene_with_SSAO_on;
 
 private:

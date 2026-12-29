@@ -106,6 +106,12 @@ public:
 	//渲染后处理SSDO Pass
 	void RenderSSDOPass(const FrameBuffer& sceneFBO, SSDO& ssdo, ComputeShader& ssdoShader, CameraComponent& camera);
 
+	/// @brief SSDO 模糊 + 合成 Pass（Compute Shader）
+	/// @param sceneFBO 场景 FBO（提供颜色）
+	/// @param ssdo SSDO 资源与参数
+	/// @param ssdoBlurShader 模糊计算着色器
+	//渲染模糊SSDO Pass
+	void RenderSSDOBlurPass(const FrameBuffer& sceneFBO, SSDO& ssdo, ComputeShader& ssdoBlurShader);
 	
 private:
 

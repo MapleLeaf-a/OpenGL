@@ -202,8 +202,8 @@ int main(void)
     std::string ssdoCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_comp.shader";
     ComputeShader ssdoShader(ssdoCompFilePath);
 
-    // std::string ssdoBlurCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_blur_comp.shader";
-    // ComputeShader ssdoBlurShader(ssdoBlurCompFilePath);
+    std::string ssdoBlurCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_blur_comp.shader";
+    ComputeShader ssdoBlurShader(ssdoBlurCompFilePath);
 
     Renderer renderer;
 
@@ -367,32 +367,43 @@ int main(void)
         //解绑场景FBO
         sceneFBO.Unbind();
 
-        renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
-        ImGui::Image((ImTextureID)(intptr_t)ssdo.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
-                    avail, //指定这张图片要画多大
-                    ImVec2(0, 1), ImVec2(1, 0));  
-
-        // if (ssao.DebugMode != PostProcessingDebugModeEnum::Scene_with_SSAO_off)
-        // {
-        //     //此时sceneFBO的深度纹理已经写完,可以直接进行采样
-        //     renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
-        //     renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
-        // }
-
-        // if (ssao.DebugMode == PostProcessingDebugModeEnum::Scene_with_SSAO_off) 
-        // {
-        //     ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));
-        // }
-        // else if (ssao.DebugMode == PostProcessingDebugModeEnum::Normal)
-        // {
-        //      ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-        // }
-        // else
-        // {
-        //     ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
-        //             avail, //指定这张图片要画多大
-        //             ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
-        // }
+        switch(EditorPanel::debugMode)
+        {
+            //不含任何后处理
+            case PostProcessingDebugModeEnum::Scene_without_PostProcessing:
+                ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));    
+            break;
+            //只输出法线图
+            case PostProcessingDebugModeEnum::Normal:
+                //shader内会在构建完法线写完后就直接提前返回
+                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+                ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+            break;
+            //只输出SSAO的AO图
+            case PostProcessingDebugModeEnum::SSAO:
+                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+                renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
+                ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+            break;
+            //输出带SSAO后处理的场景图
+            case PostProcessingDebugModeEnum::Scene_with_SSAO_on:
+                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+                renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
+                ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+            break;
+            //只输出SSDO图
+            case PostProcessingDebugModeEnum::SSDO:
+                renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
+                renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
+                ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));  
+            break;
+            //输出带SSDO后处理的场景图
+            case PostProcessingDebugModeEnum::Scene_with_SSDO_on:
+                renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
+                renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
+                ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+            break;
+        }
         ImGui::End(); //imgui scene结束
 
         ImGui::Render();

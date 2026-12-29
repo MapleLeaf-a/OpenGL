@@ -189,12 +189,13 @@ namespace EditorPanel
 
         if (ImGui::Begin("PastProcessingDebugPanel", &showPastProcessingDebugPanel)) //添加第二个bool参数,面板就会出现关闭按钮
         {
-            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on", "SSDO", "Scene_with_SSDO_on"};
+            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene without PostProcessing", "Scene with SSAO on", "SSDO", "Scene_with_SSDO_on"};
             int debugMode_int = (int)debugMode;
             if (ImGui::Combo("DebugMode", &debugMode_int, debugModeNames, IM_ARRAYSIZE(debugModeNames)))
             {
-                ssao.DebugMode = (PostProcessingDebugModeEnum) debugMode;
-                ssdo.DebugMode = (PostProcessingDebugModeEnum) debugMode;
+                ssao.DebugMode = (PostProcessingDebugModeEnum) debugMode_int;
+                ssdo.DebugMode = (PostProcessingDebugModeEnum) debugMode_int;
+                debugMode = (PostProcessingDebugModeEnum) debugMode_int;
             }
             ImGui::Separator();
 
