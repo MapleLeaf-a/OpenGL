@@ -32,6 +32,7 @@
 #include "LightUBO.h"
 #include "FrameBuffer.h"
 #include "SSAO.h"
+#include "SSDO.h"
 
 #include "Input.h"
 
@@ -196,6 +197,14 @@ int main(void)
     std::string ssaoBlurCompFilePath = "Shaders/PostProcessing/SSAOShaders/ssao_blur_comp.shader";
     ComputeShader ssaoBlurShader(ssaoBlurCompFilePath);
 
+    SSDO ssdo;
+
+    std::string ssdoCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_comp.shader";
+    ComputeShader ssdoShader(ssdoCompFilePath);
+
+    // std::string ssdoBlurCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_blur_comp.shader";
+    // ComputeShader ssdoBlurShader(ssdoBlurCompFilePath);
+
     Renderer renderer;
 
 
@@ -312,7 +321,7 @@ int main(void)
         EditorPanel::DrawHierarchy(scene);
         EditorPanel::DrawInspector(scene);
         EditorPanel::DrawStats(scene);
-        EditorPanel::DrawSSAODebugPanel(ssao);
+        EditorPanel::DrawPastProcessingDebugPanel(ssao, ssdo);
         /// @}
 
         //imgui scene开始
@@ -358,27 +367,32 @@ int main(void)
         //解绑场景FBO
         sceneFBO.Unbind();
 
-        if (ssao.DebugMode != SSAODebugModeEnum::Scene_with_SSAO_off)
-        {
-            //此时sceneFBO的深度纹理已经写完,可以直接进行采样
-            renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
-            renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
-        }
-
-        if (ssao.DebugMode == SSAODebugModeEnum::Scene_with_SSAO_off) 
-        {
-            ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));
-        }
-        else if (ssao.DebugMode == SSAODebugModeEnum::Normal)
-        {
-             ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-        }
-        else
-        {
-            ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+        renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
+        ImGui::Image((ImTextureID)(intptr_t)ssdo.GetAOTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
                     avail, //指定这张图片要画多大
-                    ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
-        }
+                    ImVec2(0, 1), ImVec2(1, 0));  
+
+        // if (ssao.DebugMode != PostProcessingDebugModeEnum::Scene_with_SSAO_off)
+        // {
+        //     //此时sceneFBO的深度纹理已经写完,可以直接进行采样
+        //     renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+        //     renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
+        // }
+
+        // if (ssao.DebugMode == PostProcessingDebugModeEnum::Scene_with_SSAO_off) 
+        // {
+        //     ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));
+        // }
+        // else if (ssao.DebugMode == PostProcessingDebugModeEnum::Normal)
+        // {
+        //      ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        // }
+        // else
+        // {
+        //     ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), //把GPU显存里的纹理画出来,(intptr_t)：把 32 位/64 位的整数安全地转换成指针大小的整数类型
+        //             avail, //指定这张图片要画多大
+        //             ImVec2(0, 1), ImVec2(1, 0));           // ← UV 上下翻转,OpenGL 纹理原点在左下，ImGui 在左上，不翻的话画面是倒的
+        // }
         ImGui::End(); //imgui scene结束
 
         ImGui::Render();

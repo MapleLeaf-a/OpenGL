@@ -8,6 +8,8 @@
 #include "Scene.h"
 #include "GameObject.h"
 #include "SSAO.h"
+#include "SSDO.h"
+#include "PostProcessingDebugModeEnum.h"
 
 /// @brief 编辑器面板绘制函数集合（header-only inline）
 namespace EditorPanel
@@ -16,9 +18,11 @@ namespace EditorPanel
     //选中的GO
     inline GameObject* selectedGO = nullptr; //cpp17 inline变量:header-only被多处include也只有一个实例。在 C++17 之前，如果你在头文件中定义一个全局变量（非 const 或 constexpr），当这个头文件被多个源文件包含时，链接器会报“多重定义”错误
 
-    /// @brief 是否显示 SSAO Debug 面板
-    //是否显示SSAO的Debug面板
-    inline bool showSSAODebugPanel = true;
+    /// @brief 是否显示 后处理 Debug 面板
+    inline bool showPastProcessingDebugPanel = true;
+
+    /// @brief 后处理模式，唯一修改处，别的都得从这里读取
+    inline PostProcessingDebugModeEnum debugMode = PostProcessingDebugModeEnum::Scene_with_SSAO_on;
 
     /// @brief 递归绘制一个树节点（前向声明，供 DrawHierarchy 调用）
     inline void DrawNode(Scene& scene, GameObject* go); //前向声明给DrawHierarchy调用
@@ -168,40 +172,49 @@ namespace EditorPanel
         ImGui::End();
     }
 
-    /// @brief 绘制 SSAO 调试面板（参数调节 + AO/合成 切换）
+    /// @brief 绘制后处理调试面板（参数调节 + AO/合成 切换）
     /// @param ssao SSAO 实例
-    //绘制ssaoDebugPanel
-    inline void DrawSSAODebugPanel(SSAO& ssao)
+    inline void DrawPastProcessingDebugPanel(SSAO& ssao, SSDO& ssdo)
     {
-        if (!showSSAODebugPanel) 
+        if (!showPastProcessingDebugPanel) 
         {
             ImGui::Begin("Stats");
-            if (ImGui::Button("OpenSSAODebugPanel"))
+            if (ImGui::Button("OpenPastProcessingDebugPanel"))
             {
-                showSSAODebugPanel = true;
+                showPastProcessingDebugPanel = true;
             }
             ImGui::End();
             return;
         }
 
-        if (ImGui::Begin("SSAODebugPanel", &showSSAODebugPanel)) //添加第二个bool参数,面板就会出现关闭按钮
+        if (ImGui::Begin("PastProcessingDebugPanel", &showPastProcessingDebugPanel)) //添加第二个bool参数,面板就会出现关闭按钮
         {
-            ImGui::SliderFloat("Radius", &ssao.Radius, 0.05f, 3.0f, "%.3f");
-
-            ImGui::SliderFloat("Bias", &ssao.Bias, 0.0f, 0.2f, "%.4f");
-
-            ImGui::SliderInt("SampleCount", &ssao.SampleCount, 16, 1024);
-
-            ImGui::SliderInt("BlurRadius", &ssao.BlurRadius, 0, 20);
-
+            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on", "SSDO", "Scene_with_SSDO_on"};
+            int debugMode_int = (int)debugMode;
+            if (ImGui::Combo("DebugMode", &debugMode_int, debugModeNames, IM_ARRAYSIZE(debugModeNames)))
+            {
+                ssao.DebugMode = (PostProcessingDebugModeEnum) debugMode;
+                ssdo.DebugMode = (PostProcessingDebugModeEnum) debugMode;
+            }
             ImGui::Separator();
 
-            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene with SSAO off", "Scene with SSAO on"};
-            int debugMode = (int)ssao.DebugMode;
-            if (ImGui::Combo("DebugMode", &debugMode, debugModeNames, IM_ARRAYSIZE(debugModeNames)))
-            {
-                ssao.DebugMode = (SSAODebugModeEnum) debugMode;
-            }
+            ImGui::Text("SSAO Params");
+            ImGui::PushID(&ssao);
+            ImGui::SliderFloat("Radius", &ssao.Radius, 0.05f, 3.0f, "%.3f");
+            ImGui::SliderFloat("Bias", &ssao.Bias, 0.0f, 0.2f, "%.4f");
+            ImGui::SliderInt("SampleCount", &ssao.SampleCount, 16, 1024);
+            ImGui::SliderInt("BlurRadius", &ssao.BlurRadius, 0, 20);
+            ImGui::PopID();
+            ImGui::Separator();
+
+            ImGui::Text("SSDO Params");
+            ImGui::PushID(&ssdo);
+            ImGui::SliderFloat("Radius", &ssdo.Radius, 0.05f, 3.0f, "%.3f");
+            ImGui::SliderFloat("Bias", &ssdo.Bias, 0.0f, 0.2f, "%.4f");
+            ImGui::SliderInt("SampleCount", &ssdo.SampleCount, 16, 1024);
+            ImGui::SliderInt("BlurRadius", &ssdo.BlurRadius, 0, 20);
+            ImGui::PopID();
+            ImGui::Separator();
         }
         ImGui::End();
     }

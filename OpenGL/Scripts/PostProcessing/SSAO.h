@@ -5,16 +5,7 @@
 #pragma once
 
 #include "FrameBuffer.h"
-#include "Shader.h"
-
-/// @brief SSAO 调试视图模式
-enum class SSAODebugModeEnum : int
-{
-    Normal,             ///< 法线贴图
-    SSAO,               ///< SSAO 贴图（模糊后）
-    Scene_with_SSAO_off,///< 原场景（不加 AO）
-    Scene_with_SSAO_on  ///< 原场景 + AO 合成
-};
+#include "PostProcessingDebugModeEnum.h"
 
 /// @brief SSAO 的资源与参数容器，由 Renderer 的 SSAO / Blur Pass 驱动。
 class SSAO
@@ -62,7 +53,7 @@ public:
     int   BlurRadius  = 2;      ///< 模糊半径（0 = 不模糊）
 
     /// 调试模式："Normal"法线贴图, "SSAO"SSAO贴图, "Scene with SSAO off", "Scene with SSAO on"
-    SSAODebugModeEnum DebugMode = SSAODebugModeEnum::Scene_with_SSAO_on;
+    PostProcessingDebugModeEnum DebugMode = PostProcessingDebugModeEnum::Scene_with_SSAO_on;
 
 private:
     FrameBuffer m_AOFBO;     ///< 写入原始 AO 的 FBO

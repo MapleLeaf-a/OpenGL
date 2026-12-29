@@ -259,3 +259,44 @@ void Renderer::RenderSSAOBlurPass(const FrameBuffer& sceneFBO, SSAO& ssao, Compu
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
                     GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 }
+
+/// @brief SSDO Pass 
+void Renderer::RenderSSDOPass(const FrameBuffer &sceneFBO, SSDO &ssdo, ComputeShader &ssdoShader, CameraComponent &camera)
+{
+    const int width = sceneFBO.GetWidth();
+    const int height = sceneFBO.GetHeight();
+    ssdo.ResizeAO(width, height); //设置ssao的FBO大小，让AO纹理尺寸和场景一致
+
+    //将AO纹理绑定到 图像 的0号槽位(被写入的)
+    glBindImageTexture(0, ssdo.GetAOTexture(),
+                       0, GL_FALSE, 0, 
+                       GL_WRITE_ONLY, GL_RGBA16F);
+    
+    //绑定sceneFBO的深度纹理到 采样器 的0号槽位(不会和图像读写冲突的，因为他们分属不同的寄存器)
+    //颜色纹理绑到1槽位
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetDepthTexture());
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
+
+    ssdoShader.Bind();
+    ssdoShader.SetUniform1i("u_Depth", 0);
+    ssdoShader.SetUniform1i("u_Color", 1);
+
+    ssdoShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
+    
+    ssdoShader.SetUniformMat4f("u_Proj", camera.GetProjectionMatrix());
+    ssdoShader.SetUniform1f("u_Radius", ssdo.Radius);
+    ssdoShader.SetUniform1f("u_Bias", ssdo.Bias);
+    ssdoShader.SetUniform1i("u_DebugMode", (int)ssdo.DebugMode);
+    ssdoShader.SetUniform1i("u_SampleCount", ssdo.SampleCount);
+
+    constexpr unsigned int workGroupSize_x = 16;
+    constexpr unsigned int workGroupSize_y = 16;
+    ssdoShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
+                        (height + workGroupSize_y - 1) / workGroupSize_y, 1);
+
+    //加屏障
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
+                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+}
