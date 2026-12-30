@@ -9,6 +9,7 @@
 #include "GameObject.h"
 #include "SSAO.h"
 #include "SSDO.h"
+#include "SSR.h"
 #include "PostProcessingDebugModeEnum.h"
 
 /// @brief 编辑器面板绘制函数集合（header-only inline）
@@ -22,7 +23,7 @@ namespace EditorPanel
     inline bool showPastProcessingDebugPanel = true;
 
     /// @brief 后处理模式，唯一修改处，别的都得从这里读取
-    inline PostProcessingDebugModeEnum debugMode = PostProcessingDebugModeEnum::Scene_with_SSAO_on;
+    inline PostProcessingDebugModeEnum debugMode = PostProcessingDebugModeEnum::Scene_with_SSR_on;
 
     /// @brief 递归绘制一个树节点（前向声明，供 DrawHierarchy 调用）
     inline void DrawNode(Scene& scene, GameObject* go); //前向声明给DrawHierarchy调用
@@ -174,7 +175,7 @@ namespace EditorPanel
 
     /// @brief 绘制后处理调试面板（参数调节 + AO/合成 切换）
     /// @param ssao SSAO 实例
-    inline void DrawPastProcessingDebugPanel(SSAO& ssao, SSDO& ssdo)
+    inline void DrawPastProcessingDebugPanel(SSAO& ssao, SSDO& ssdo, SSR& ssr)
     {
         if (!showPastProcessingDebugPanel) 
         {
@@ -189,12 +190,14 @@ namespace EditorPanel
 
         if (ImGui::Begin("PastProcessingDebugPanel", &showPastProcessingDebugPanel)) //添加第二个bool参数,面板就会出现关闭按钮
         {
-            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene without PostProcessing", "Scene with SSAO on", "SSDO", "Scene_with_SSDO_on"};
+            static const char* debugModeNames[] = {"Normal", "SSAO", "Scene without PostProcessing", "Scene with SSAO on",
+                 "SSDO", "Scene_with_SSDO_on", "SSR", "Scene_with_SSR_on"};
             int debugMode_int = (int)debugMode;
             if (ImGui::Combo("DebugMode", &debugMode_int, debugModeNames, IM_ARRAYSIZE(debugModeNames)))
             {
                 ssao.DebugMode = (PostProcessingDebugModeEnum) debugMode_int;
                 ssdo.DebugMode = (PostProcessingDebugModeEnum) debugMode_int;
+                ssr.DebugMode = (PostProcessingDebugModeEnum) debugMode_int;
                 debugMode = (PostProcessingDebugModeEnum) debugMode_int;
             }
             ImGui::Separator();
@@ -214,6 +217,14 @@ namespace EditorPanel
             ImGui::SliderFloat("Bias", &ssdo.Bias, 0.0f, 0.2f, "%.4f");
             ImGui::SliderInt("SampleCount", &ssdo.SampleCount, 16, 1024);
             ImGui::SliderInt("BlurRadius", &ssdo.BlurRadius, 0, 20);
+            ImGui::PopID();
+            ImGui::Separator();
+
+            ImGui::Text("SSR Params");
+            ImGui::PushID(&ssr);
+            ImGui::SliderFloat("Step", &ssr.Step, 0.01f, 1.0f, "%.3f");
+            ImGui::SliderInt("StepCount", &ssr.StepCount, 10, 100);
+            ImGui::SliderFloat("Thickness", &ssr.Thickness, 0.02f, 3.0f, "%.3f");
             ImGui::PopID();
             ImGui::Separator();
         }

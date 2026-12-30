@@ -26,6 +26,8 @@ uniform int u_StepCount;
 //表面向后延伸的厚度
 uniform float u_Thickness;
 
+uniform int u_DebugMode;
+
 //将屏幕空间的像素逆变换回视空间
 vec3 Reconstruct(int px, int py, ivec2 size)
 {
@@ -102,11 +104,11 @@ void main()
         indirectColor = vec4(texture(u_Color, hitUV).rgb, 1.0);
     }
 
-    // imageStore(u_SSRImage, pixel, indirectColor);
+    if (u_DebugMode == 6) imageStore(u_SSRImage, pixel, indirectColor);
     
     vec2 pixelUV = (vec2(pixel) + 0.5) / vec2(size);
     vec4 color = vec4(texture(u_Color, pixelUV).rgb, 1.0);
 
-    imageStore(u_SSRImage, pixel, color + indirectColor);
+    if (u_DebugMode == 7) imageStore(u_SSRImage, pixel, color + indirectColor);
 
 }

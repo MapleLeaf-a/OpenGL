@@ -364,6 +364,8 @@ void Renderer::RenderSSRPass(const FrameBuffer& sceneFBO, SSR& ssr, ComputeShade
     ssrShader.SetUniform1i("u_StepCount", ssr.StepCount);
     ssrShader.SetUniform1f("u_Thickness", ssr.Thickness);
 
+    ssrShader.SetUniform1i("u_DebugMode", (int)ssr.DebugMode);
+
     constexpr unsigned int workGroupSize_x = 16;
     constexpr unsigned int workGroupSize_y = 16;
     ssrShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize

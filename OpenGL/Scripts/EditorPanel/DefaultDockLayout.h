@@ -61,6 +61,11 @@ namespace DefaultDockLayout
             dockMain, ImGuiDir_Up, 0.6f, nullptr, &dockMain 
         );
 
+        //中间右下方30%给后处理调试面板
+        ImGuiID dockCenterDownRight = ImGui::DockBuilderSplitNode(
+            dockMain, ImGuiDir_Right, 0.3, nullptr, &dockMain
+        );
+
         //登记窗口进节点
         //这里的字符串必须和 ImGui::Begin("xxx") 里的名字"逐字符一致"
         //不一致不会报错、也不会有任何提示，结果就是那个窗口静默地浮在外面
@@ -68,6 +73,7 @@ namespace DefaultDockLayout
         ImGui::DockBuilderDockWindow("Scene", dockCenterUp);
         ImGui::DockBuilderDockWindow("Inspector", dockRightTop);
         ImGui::DockBuilderDockWindow("Stats", dockRightBottom);
+        ImGui::DockBuilderDockWindow("PastProcessingDebugPanel", dockCenterDownRight);
 
         //收尾，必须调，否则节点树不落地
         ImGui::DockBuilderFinish(dockspaceID);
