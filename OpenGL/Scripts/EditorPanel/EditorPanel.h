@@ -225,6 +225,7 @@ namespace EditorPanel
             ImGui::SliderFloat("Step", &ssr.Step, 0.01f, 1.0f, "%.3f");
             ImGui::SliderInt("StepCount", &ssr.StepCount, 10, 100);
             ImGui::SliderFloat("Thickness", &ssr.Thickness, 0.02f, 3.0f, "%.3f");
+            ImGui::SliderFloat("Strength", &ssr.Strength, 0.1f, 10.0f, "%.3f");
             ImGui::PopID();
             ImGui::Separator();
         }

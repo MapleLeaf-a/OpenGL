@@ -26,6 +26,9 @@ uniform int u_StepCount;
 //表面向后延伸的厚度
 uniform float u_Thickness;
 
+//间接光强度
+uniform float u_Strength;
+
 uniform int u_DebugMode;
 
 //将屏幕空间的像素逆变换回视空间
@@ -109,6 +112,11 @@ void main()
     vec2 pixelUV = (vec2(pixel) + 0.5) / vec2(size);
     vec4 color = vec4(texture(u_Color, pixelUV).rgb, 1.0);
 
-    if (u_DebugMode == 7) imageStore(u_SSRImage, pixel, color + indirectColor);
+    //加入菲涅尔项(Schlick's近似)启发地对不同视角进行不同的反射加权
+    //取非金属常用的4%(0.04)反射
+    float costheta = max(dot(N, -V), 0.0);
+    float fresnel = 0.04 + 0.96 * pow(1 - costheta, 5);
+
+    if (u_DebugMode == 7) imageStore(u_SSRImage, pixel, color + indirectColor * fresnel * u_Strength);
 
 }

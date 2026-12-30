@@ -31,6 +31,7 @@ public:
     float Step = 0.1f; ///< 每次光线步进的距离
     int StepCount = 40; ///< 光线步进的次数
     float Thickness = 0.2f; ///< 表面向后延伸的厚度
+    float Strength = 1.0f; ///< 间接光强度
 
     /// 调试模式
     PostProcessingDebugModeEnum DebugMode = PostProcessingDebugModeEnum::Scene_with_SSR_on;

@@ -363,6 +363,7 @@ void Renderer::RenderSSRPass(const FrameBuffer& sceneFBO, SSR& ssr, ComputeShade
     ssrShader.SetUniform1f("u_Step", ssr.Step);
     ssrShader.SetUniform1i("u_StepCount", ssr.StepCount);
     ssrShader.SetUniform1f("u_Thickness", ssr.Thickness);
+    ssrShader.SetUniform1f("u_Strength", ssr.Strength);
 
     ssrShader.SetUniform1i("u_DebugMode", (int)ssr.DebugMode);
 
