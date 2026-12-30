@@ -1,12 +1,19 @@
 # OpenGL 手动搭建渲染引擎
 
-一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载、Shadow Mapping（3×3 PCF），以及基于 ImGui **Docking** 的编辑器界面（Hierarchy / Inspector / Scene 视图 / Stats / 后处理调试面板）。后处理 Pass（SSAO、SSDO 及其模糊 + 合成）使用 **Compute Shader**（需 OpenGL 4.3+）实现。
+一个基于 **OpenGL 4.2 Core** 手写实现的轻量级 3D 渲染引擎项目（不使用现成引擎，纯手动管理 OpenGL 状态与资源），使用 **C++20** 编写。项目采用类似 Unity 的 **GameObject-Component（ECS 变体）** 架构，支持场景管理、多种材质、多光源（UBO 批量上传）、assimp 模型加载、Shadow Mapping（3×3 PCF），以及基于 ImGui Docking 的**编辑器界面**（Hierarchy / Inspector / Scene 视图 / Stats / 后处理调试面板）。后处理 Pass（SSAO、SSDO 及其模糊 + 合成，以及**SSR**屏幕空间反射）使用 **Compute Shader**（需 OpenGL 4.3+）实现。
 
+- 总体效果(SSR)
 ![运行示例](./ReadmeImages/Result.png "运行示例")
+![运行示例](./ReadmeImages/SSR2.png "运行示例")
+- SSAO效果
 ![运行示例](./ReadmeImages/SSAO.png "SSAO效果示例")
 (SSAO详见docs/关于SSAO/关于SSAO.md)
+- SSDO效果
 ![SSDO运行实例](./ReadmeImages/SSDO.png "SSDO效果示例")
 (SSDO详见docs/关于SSDO/关于SSDO.md)
+- SSR
+![SSR运行实例](./ReadmeImages/SSR.png "SSR效果示例")
+(SSR详见docs/关于SSR/关于SSR.md)
 
 ---
 
@@ -32,7 +39,7 @@
   - **Inspector**：物体改名、Transform（位置 / 欧拉角 / 缩放）编辑；各 Component 通过虚函数 `DrawInspectorGUI()` 自绘制参数
   - **Scene 视图**：场景先渲染到离屏 `FrameBuffer`，再用 `ImGui::Image` 显示到面板；面板缩放时同步 `glViewport`、FBO `Resize` 与相机宽高比
   - **Stats**：FPS / 每帧耗时 / MeshRenderer 数量
-  - **后处理调试面板**：SSAO / SSDO 各自可调采样半径 / 深度偏移 / 采样数 / 模糊半径，并统一切换 6 种调试视图（法线 / SSAO 贴图 / 原场景 / 原场景 + SSAO / SSDO 贴图 / 原场景 + SSDO）
+  - **后处理调试面板**：SSAO / SSDO 各自可调采样半径 / 深度偏移 / 采样数 / 模糊半径，SSR 可调步长 / 步数 / 厚度 / 强度，并统一切换 8 种调试视图（法线 / SSAO 贴图 / 原场景 / 原场景 + SSAO / SSDO 贴图 / 原场景 + SSDO / SSR 贴图 / 原场景 + SSR）
   - stats 菜单里的按钮后处理调试控制面板显隐，关闭后可从 Stats 面板重新打开
 - 6. **调试友好**
   - `GLCall` / `GLClearError` / `GLPrintError` + `ASSERT` 宏，OpenGL 错误自动定位到文件与行号并触发断点
@@ -54,6 +61,13 @@
   - **两路结果打包进一张纹理**：`GL_RGBA16F` 的 `rgb = 间接光`、`a = AO`；模糊 Pass 一次盒式卷积同时平滑两个通道。这里必须用 `rgba16f` 而不是 `rgba8`（`layout` 的格式限定符要和 `glBindImageTexture` 传入的内部格式一致），所以 SSDO 的模糊着色器目前与 SSAO 的分开写
   - **合成**：`scene * ao + indirect`（`u_DebugMode` 决定输出原始数据还是合成结果）
   - —— 详见 `docs/关于SSDO/关于SSDO.md`
+- 13. **SSR（屏幕空间反射，固定步长 Ray Marching）**
+  - **只用「深度 + 颜色」两张屏幕纹理**：`u_InvProj` 反投影得到视空间位置、邻居差分重建法线（与 SSAO 同一套），再 `R = reflect(normalize(P), N)` 得到反射方向（视空间里相机就在原点，`normalize(P)` 是「相机 → 表面」的入射方向）
+  - **固定步长前进**：`pos += R * u_Step`，每步把 `pos` 用 `u_Proj` 投回屏幕，取该像素的视空间深度 `sceneZ`，用 `penetration = sceneZ - pos.z` 判断是否穿到表面背后
+  - **厚度阈值**：深度缓冲只存最靠前的表面（相当于无限薄的纸片），所以假定表面向后再延伸 `u_Thickness` 厚；`0 < penetration < u_Thickness` 才算命中。否则会把「从物体背后的空气中飞过」误判成命中
+  - **Fresnel（Schlick 近似）**：`F = 0.04 + 0.96 * (1 - N·V)^5`（非金属 F0 = 4%）。正对相机几乎不反射、掠射角才变亮 —— **加了这一项之后画面提升巨大**（对比图见 `docs/关于SSR/SSR.md`）
+  - **输出**：一张 `GL_RGBA16F`；`u_DebugMode == 6` 只输出反射色，`== 7` 输出 `scene + refl * fresnel * u_Strength`
+  - 目前是**最简版**：没有材质 mask（全屏像素被当成同一种镜面，靠 Fresnel 压住）、固定步长的命中位置有量化台阶、没有二分细化 / 边缘衰减 / 粗糙度
 
 ---
 
@@ -84,7 +98,7 @@ OpenGL(Manually)/
 ├── OpenGL.sln                     # VS 解决方案（Windows 直接打开用）
 ├── Doxyfile                       # Doxygen 配置（生成 API 文档）
 ├── Dependencies/                  # 第三方库（GLFW / GLEW / assimp 的头文件与 Windows 预编译 .lib）
-├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO / SSDO 等）
+├── docs/                          # 技术笔记（Transform / 万向锁 / ShadowMap / ComputeShader / ImGui-Docking / SSAO / SSDO / SSR 等）
 │   └── doxygen/                   # Doxygen 生成的 HTML（本地生成，不入版本控制）
 ├── OpenGL/
 │   ├── OpenGL.sln / OpenGL.vcxproj # VS 工程文件
@@ -109,11 +123,13 @@ OpenGL(Manually)/
 │       │   ├── ShadowShaders/      # 阴影深度 Pass 着色器
 │       │   └── PostProcessing/     # 后处理计算着色器（#version 430 core）
 │       │       ├── SSAOShaders/    # ssao_comp.shader / ssao_blur_comp.shader
-│       │       └── SSDOShaders/    # ssdo_comp.shader / ssdo_blur_comp.shader
+│       │       ├── SSDOShaders/    # ssdo_comp.shader / ssdo_blur_comp.shader
+│       │       └── SSRShaders/     # ssr_comp.shader
 │       ├── PostProcessing/
-│       │   ├── PostProcessingDebugModeEnum.h # 后处理调试视图枚举（6 种）
+│       │   ├── PostProcessingDebugModeEnum.h # 后处理调试视图枚举（8 种）
 │       │   ├── SSAO.h              # SSAO 资源（AO 纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
-│       │   └── SSDO.h              # SSDO 资源（RGBA16F：AO+间接光纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       │   ├── SSDO.h              # SSDO 资源（RGBA16F：AO+间接光纹理 + Blur 纹理 + 可调参数），渲染逻辑统一在 Renderer
+│       │   └── SSR.h               # SSR 资源（RGBA16F 输出纹理 + Step / StepCount / Thickness / Strength），渲染逻辑统一在 Renderer
 │       ├── EditorPanel/
 │       │   ├── EditorPanel.h       # Hierarchy / Inspector / Stats / 后处理调试面板
 │       │   └── DefaultDockLayout.h # DockSpace 默认布局预设（DockBuilder）
@@ -221,7 +237,7 @@ make -j$(nproc)
 
 1. 创建 2560×1600 窗口并初始化 OpenGL 4.x 上下文；
 2. 搭建场景：主相机 + 平面（Blinn-Phong）+ 通过 assimp 加载的 `KAZUHA.fbx` / `firefly.fbx` / `StarRail.obj` 模型 + 球和立方体 + 方向光 / 点光源；
-3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着按 `EditorPanel::debugMode` 选择后处理分支 —— SSAO 走「计算 AO → 盒式模糊 + 合成 `scene * ao`」，SSDO 走「计算 AO + 间接光 → 盒式模糊 + 合成 `scene * ao + indirect`」—— 最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / 后处理调试面板。
+3. 进入渲染主循环：每帧先执行阴影深度 Pass，随后把主渲染 Pass 渲染到 Scene 的离屏 FBO（采样阴影贴图、绘制光源 Billboard 图标），接着按 `EditorPanel::debugMode` 选择后处理分支 —— SSAO 走「计算 AO → 盒式模糊 + 合成 `scene * ao`」，SSDO 走「计算 AO + 间接光 → 盒式模糊 + 合成 `scene * ao + indirect`」，SSR 走「固定步长光线步进 → Fresnel 加权叠回场景」—— 最后用 `ImGui::Image` 显示到 Scene 面板，并叠加 Hierarchy / Inspector / Stats / 后处理调试面板。
 
 **编辑器面板**
 
@@ -231,7 +247,7 @@ make -j$(nproc)
 | Inspector | 选中物体的 Name、Transform，以及各 Component 的可编辑参数 |
 | Scene | 场景实时渲染结果（FBO 纹理），随面板大小自适应 |
 | Stats | FPS、每帧耗时、MeshRenderer 数量 |
-| PastProcessingDebugPanel | 调试视图切换（法线 / SSAO / 原场景 / 原场景+SSAO / SSDO / 原场景+SSDO），以及 SSAO 与 SSDO 各自的半径 / 深度偏移 / 采样数 / 模糊半径调节；右上角可关闭，可从 `Stats` 里的按钮重新打开 |
+| PastProcessingDebugPanel | 调试视图切换（法线 / SSAO / 原场景 / 原场景+SSAO / SSDO / 原场景+SSDO / SSR / 原场景+SSR），以及 SSAO、SSDO 各自的半径 / 深度偏移 / 采样数 / 模糊半径与 SSR 的步长 / 步数 / 厚度 / 强度调节；右上角可关闭，可从 `Stats` 里的按钮重新打开 |
 
 **相机操作**：按住鼠标右键进入自由视角（WASD 移动 + 鼠标转向），松开恢复。
 
@@ -271,7 +287,7 @@ graph TD
     Editor[EditorPanel 面板] --> Scene
     Editor --> Renderer
     Renderer --> FBO[FrameBuffer 离屏渲染]
-    Renderer --> SSAO[SSAO / SSDO · Compute Shader]
+    Renderer --> SSAO[SSAO / SSDO / SSR · Compute Shader]
     SSAO --> FBO
     FBO --> Image[ImGui::Image 显示到 Scene 面板]
 
@@ -310,6 +326,13 @@ graph TD
   - **为什么取遮挡面的颜色**：`sampleZ < sceneZ` 表示采样点钻到了几何背后 → 沿 ω 方向被那个面挡住了；采样点与遮挡面在相机射线上几乎重合，所以该像素的颜色 ≈ 沿 ω 方向的入射辐射度 → color bleeding 的来源。反过来，若在「未遮挡」分支里读像素，读到的是相机射线上的第一个表面（通常就是自己），直接累加只会整体泛白，不会有彩溢效果(ColorBleeding)
   - **打包与格式**：`rgb = 间接光`、`a = AO` 写进同一张 `GL_RGBA16F`，模糊 Pass 对整个 `vec4` 一起卷积；因为 `layout(rgba16f)` 的格式限定符必须与 `glBindImageTexture` 的内部格式匹配（normalized 与 float 是不同格式类），SSDO 的模糊着色器目前与 SSAO 的分开写
   - **合成**：`scene * ao + indirect`（`indirect` 为 0 时正好退化成 SSAO 的 `scene * ao`）
+- **SSR（固定步长光线步进）**：
+  - **反射方向**：视空间里相机在原点，`V = normalize(P)` 是「相机 → 表面」的入射方向，`reflect(V, N)` 就是反射方向（`reflect` 要求入射方向指向表面）
+  - **命中判定**：`penetration = sceneZ - pos.z`；相机看向 `-z`、越近 z 越大，所以 `penetration > 0` 表示射线点已经跑到可见表面**背后** → 穿过去了
+  - **为什么需要厚度阈值**：深度缓冲只存最靠前的表面，「射线点在表面背后」不等于「射线穿过了那个表面」—— 它可能只是从那个物体背后的空气中飞过（像素被前景挡住）。所以假装表面向后再延伸 `Thickness` 厚：`0 < penetration < Thickness` 才算真的钻进物体内部。经验取值 `1.5~2 × Step`（固定步长最坏的误差就是「一步」）
+  - **步长 / 步数 / 厚度三者互相制约**：射程 = `Step × StepCount`；厚度太小 → 命中变成「抽奖」→ 周期性条纹（实测：`Step=0.1 / StepCount=10 / Thickness=0.01` 时满屏条纹，而且射程只有 1 米）。经验值：`Step 0.15~0.25`、`StepCount 48~64`、`Thickness ≈ 2×Step`
+  - **Fresnel 是分水岭**：`F = 0.04 + 0.96(1-N·V)^5`。不加 → 全屏每个像素都像镜子；加了 → 正对相机几乎无反射，只有掠射角（远处地面、墙面边缘）亮起来，画面立刻像样了
+  - **已知不足**：屏幕空间只能反射「屏幕内、且朝向相机的表面」；没有材质信息（后续用 MRT 输出 reflectivity / roughness）；固定步长命中位置量化成台阶，需要二分细化
 - **模型加载**：`Model` 递归处理 assimp 节点树，每个子网格生成一个 `GameObject` + `MeshRenderer`；贴图路径拼接模型目录解决相对路径 / 中文路径导致的加载失败
 
 ### 着色器
@@ -323,6 +346,7 @@ graph TD
 - **PostProcessing/SSAOShaders / ssao_blur_comp.shader**（`#version 430 core`）：AO 模糊 + 合成。对 `u_SSAO` 做 `(2*u_BlurRadius+1)²` 的盒状卷积（越界采样用 `clamp` 到边缘），再把结果乘到 `u_Color`（sceneFBO 颜色）上写入 `u_OutImage`；输入与输出分属两张纹理，避免读写别名。
 - **PostProcessing/SSDOShaders / ssdo_comp.shader**（`#version 430 core`）：SSDO 计算着色器，`layout(rgba16f, binding=0)` 输出。前半段（反投影 / 法线重建 / TBN / 半球采样 / `rangeCheck`）与 SSAO 完全一致；采样循环里额外维护 `indirect`，被遮挡时累加 `texture(u_Color, uv).rgb * NdotL * atten`，最后写 `vec4(indirectColor, ao)`（间接光在 RGB、AO 在 Alpha）。
 - **PostProcessing/SSDOShaders / ssdo_blur_comp.shader**（`#version 430 core`）：SSDO 模糊 + 合成。对 `u_SSDO` 的**整个 `vec4`** 做 `(2*u_BlurRadius+1)²` 盒式卷积（AO 与间接光一起平滑）；`u_DebugMode == 4` 输出模糊后的原始数据，`== 5` 输出 `scene * ao + indirect` 的合成结果。
+- **PostProcessing/SSRShaders / ssr_comp.shader**（`#version 430 core`）：SSR 计算着色器，`layout(rgba16f, binding=0)` 输出。重建视空间位置与法线（与 SSAO 同一套）→ `reflect` 得到反射射线 → 固定步长 `u_StepCount` 次前进，每步投影回屏幕、比较视空间深度，`0 < penetration < u_Thickness` 判定命中 → 命中则取该像素颜色；最后乘 Schlick Fresnel 与 `u_Strength` 叠回原场景。`u_DebugMode == 6` 输出纯反射，`== 7` 输出合成结果。
 
 ---
 
@@ -373,6 +397,9 @@ start docs/doxygen/html/index.html # 用浏览器打开（Linux: xdg-open）
   - [x] SSAO 的 Blur Pass（消除采样噪点）
 - [x] SSDO（最简版：被遮挡方向取色的 color bleeding）
   - [x] SSDO 的 Blur + 合成 Pass（`scene * ao + indirect`）
+- [x] SSR（固定步长 Ray Marching + 菲涅尔）
+  - [ ] SSR 材质 mask（MRT 输出 reflectivity / roughness，避免全屏都是镜子）
+  - [ ] Hi-Z加速步进
 - [ ] RSM
 - [ ] 法线贴图 / 环境贴图（IBL）
 - [ ] PBR 材质完善（`PBRMaterial.h` 已有基类）
