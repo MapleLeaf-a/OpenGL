@@ -14,6 +14,7 @@
 #include "ShadowMap.h"
 #include "SSAO.h"
 #include "SSDO.h"
+#include "SSR.h"
 
 // 前向声明:这些类型在 Renderer 中仅用作引用/指针参数或智能指针成员,无需完整定义
 // (完整定义由 .cpp 里 include 对应头文件提供,避免头文件循环依赖)
@@ -113,6 +114,13 @@ public:
 	//渲染模糊SSDO Pass
 	void RenderSSDOBlurPass(const FrameBuffer& sceneFBO, SSDO& ssdo, ComputeShader& ssdoBlurShader);
 	
+	/// @brief SSR Pass
+	/// @param sceneFBO 场景FBO
+	/// @param ssr ssr资源与参数
+	/// @param ssrShader SSR计算着色器
+	/// @param camera 提供投影矩阵
+	void RenderSSRPass(const FrameBuffer& sceneFBO, SSR& ssr, ComputeShader& ssrShader, CameraComponent &camera);
+
 private:
 
 	/// 用于承载 gizmo 图标的四边形 Mesh

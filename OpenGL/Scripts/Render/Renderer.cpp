@@ -334,3 +334,42 @@ void Renderer::RenderSSDOBlurPass(const FrameBuffer &sceneFBO, SSDO &ssdo, Compu
     glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
                     GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
 }
+
+void Renderer::RenderSSRPass(const FrameBuffer& sceneFBO, SSR& ssr, ComputeShader& ssrShader, CameraComponent &camera)
+{
+    const int width = sceneFBO.GetWidth();
+    const int height = sceneFBO.GetHeight();
+    ssr.Resize(width, height);
+
+    //将AO纹理绑定到 图像 的0号槽位(被写入的)
+    glBindImageTexture(0, ssr.GetSSRTexture(),
+                       0, GL_FALSE, 0, 
+                       GL_WRITE_ONLY, GL_RGBA16F);
+
+    //绑定sceneFBO的深度纹理到 采样器 的0号槽位(不会和图像读写冲突的，因为他们分属不同的寄存器)
+    //颜色纹理绑到1槽位
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetDepthTexture());
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, sceneFBO.GetColorTexture());
+
+    ssrShader.Bind();
+    ssrShader.SetUniform1i("u_Depth", 0);
+    ssrShader.SetUniform1i("u_Color", 1);
+
+    ssrShader.SetUniformMat4f("u_InvProj", glm::inverse(camera.GetProjectionMatrix()));
+    ssrShader.SetUniformMat4f("u_Proj", camera.GetProjectionMatrix());
+
+    ssrShader.SetUniform1f("u_Step", ssr.Step);
+    ssrShader.SetUniform1i("u_StepCount", ssr.StepCount);
+    ssrShader.SetUniform1f("u_Thickness", ssr.Thickness);
+
+    constexpr unsigned int workGroupSize_x = 16;
+    constexpr unsigned int workGroupSize_y = 16;
+    ssrShader.Dispatch((width + workGroupSize_x - 1) / workGroupSize_x, //向上取整width/workGroupSize
+                        (height + workGroupSize_y - 1) / workGroupSize_y, 1);
+
+    //加屏障
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT |
+                    GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+}

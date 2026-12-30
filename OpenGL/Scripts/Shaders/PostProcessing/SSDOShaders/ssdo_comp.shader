@@ -88,10 +88,6 @@ void main()
 
     vec3 N = cross(dx, dy);
     N = normalize(N);
-    if (u_DebugMode == 0){ //只输出法线贴图
-        imageStore(u_AOImage, pixel, vec4(N * 0.5 + 0.5, 1.0));
-        return;
-    }
 
     //直接用dx当切线
     vec3 T = normalize(dx);

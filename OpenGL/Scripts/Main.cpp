@@ -33,6 +33,7 @@
 #include "FrameBuffer.h"
 #include "SSAO.h"
 #include "SSDO.h"
+#include "SSR.h"
 
 #include "Input.h"
 
@@ -205,6 +206,10 @@ int main(void)
     std::string ssdoBlurCompFilePath = "Shaders/PostProcessing/SSDOShaders/ssdo_blur_comp.shader";
     ComputeShader ssdoBlurShader(ssdoBlurCompFilePath);
 
+    SSR ssr;
+    std::string ssrCompFilePath = "Shaders/PostProcessing/SSRShaders/ssr_comp.shader";
+    ComputeShader ssrShader(ssrCompFilePath);
+
     Renderer renderer;
 
 
@@ -367,43 +372,46 @@ int main(void)
         //解绑场景FBO
         sceneFBO.Unbind();
 
-        switch(EditorPanel::debugMode)
-        {
-            //不含任何后处理
-            case PostProcessingDebugModeEnum::Scene_without_PostProcessing:
-                ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));    
-            break;
-            //只输出法线图
-            case PostProcessingDebugModeEnum::Normal:
-                //shader内会在构建完法线写完后就直接提前返回
-                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
-                ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-            break;
-            //只输出SSAO的AO图
-            case PostProcessingDebugModeEnum::SSAO:
-                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
-                renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
-                ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-            break;
-            //输出带SSAO后处理的场景图
-            case PostProcessingDebugModeEnum::Scene_with_SSAO_on:
-                renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
-                renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
-                ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-            break;
-            //只输出SSDO图
-            case PostProcessingDebugModeEnum::SSDO:
-                renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
-                renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
-                ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));  
-            break;
-            //输出带SSDO后处理的场景图
-            case PostProcessingDebugModeEnum::Scene_with_SSDO_on:
-                renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
-                renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
-                ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
-            break;
-        }
+        renderer.RenderSSRPass(sceneFBO, ssr, ssrShader, *cameraComp);
+        ImGui::Image((ImTextureID)(intptr_t)ssr.GetSSRTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+
+        // switch(EditorPanel::debugMode)
+        // {
+        //     //不含任何后处理
+        //     case PostProcessingDebugModeEnum::Scene_without_PostProcessing:
+        //         ImGui::Image((ImTextureID)(intptr_t)sceneFBO.GetColorTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));    
+        //     break;
+        //     //只输出法线图
+        //     case PostProcessingDebugModeEnum::Normal:
+        //         //shader内会在构建完法线写完后就直接提前返回
+        //         renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+        //         ImGui::Image((ImTextureID)(intptr_t)ssao.GetAOTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        //     break;
+        //     //只输出SSAO的AO图
+        //     case PostProcessingDebugModeEnum::SSAO:
+        //         renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+        //         renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
+        //         ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        //     break;
+        //     //输出带SSAO后处理的场景图
+        //     case PostProcessingDebugModeEnum::Scene_with_SSAO_on:
+        //         renderer.RenderSSAOPass(sceneFBO, ssao, ssaoShader, *cameraComp);
+        //         renderer.RenderSSAOBlurPass(sceneFBO, ssao, ssaoBlurShader);
+        //         ImGui::Image((ImTextureID)(intptr_t)ssao.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        //     break;
+        //     //只输出SSDO图
+        //     case PostProcessingDebugModeEnum::SSDO:
+        //         renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
+        //         renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
+        //         ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0));  
+        //     break;
+        //     //输出带SSDO后处理的场景图
+        //     case PostProcessingDebugModeEnum::Scene_with_SSDO_on:
+        //         renderer.RenderSSDOPass(sceneFBO, ssdo, ssdoShader, *cameraComp);
+        //         renderer.RenderSSDOBlurPass(sceneFBO, ssdo, ssdoBlurShader);
+        //         ImGui::Image((ImTextureID)(intptr_t)ssdo.GetBlurTexture(), avail, ImVec2(0, 1), ImVec2(1, 0)); 
+        //     break;
+        // }
         ImGui::End(); //imgui scene结束
 
         ImGui::Render();
