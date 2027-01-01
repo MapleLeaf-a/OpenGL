@@ -12,6 +12,17 @@ if (penetration > 0.0 && penetration < u_Thickness) //已经穿过了表面
     break;
 }
 ```
+- 不加Thickness
+![](./不加Thickness.png)
+- 加了Thickness
+![](./加了Thickness.png)
+
+看得出来这个简单的判定对可能产生的伪影的效果是极好的
+**但是代价呢？**
+![](./penetration.jpg)
+对于所谓“延后命中”的这个猜想，我做了实验(为了实验结果明显,我关闭了菲涅尔项)，结果如图
+![](./延后命中实例.png)
+很明显能看出延后命中导致的间接光颜色判断错误，实验证明了推论！
 
 ## 关于菲涅尔项
 ```cpp

@@ -93,7 +93,7 @@ void main()
         float sceneZ = Reconstruct(marchPointPixel.x, marchPointPixel.y, size).z;
         
         float penetration = sceneZ - pos.z;
-        if (penetration > 0.0 && penetration < u_Thickness) //已经穿过了表面
+        if (penetration > 0.0)// && penetration < u_Thickness) //已经穿过了表面
         {
             hit = true;
             hitUV = (vec2(marchPointPixel) + 0.5) / vec2(size);
